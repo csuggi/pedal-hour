@@ -1,0 +1,313 @@
+"""Render the carousel: cover, one slide per route, and a closing 'how it works' slide.
+
+All slides are 1080x1350 (Instagram 4:5 portrait) JPEGs.
+"""
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+from .model import RouteForecast, fmt_hour, headline, score_label
+
+W, H = 1080, 1350
+M = 72  # outer margin
+
+BG = (244, 241, 234)
+INK = (20, 24, 31)
+MUTED = (96, 104, 115)
+LINE = (220, 214, 202)
+CARD = (255, 253, 248)
+STATUS_COLORS = {
+    "Dry": (47, 158, 107),
+    "Damp": (227, 162, 26),
+    "Wet": (60, 116, 214),
+    "Rain": (31, 58, 147),
+}
+NIGHT_TINT = (0, 0, 0, 70)
+
+# Inter comes from the fonts-inter system package (the workflow installs it);
+# a local fonts/ folder is used first if you add one.
+FONT_DIRS = [Path(__file__).resolve().parents[1] / "fonts", Path("/usr/share/fonts/opentype/inter")]
+
+
+def font(weight: str, size: int) -> ImageFont.FreeTypeFont:
+    files = {
+        "regular": "Inter-Regular.otf",
+        "medium": "Inter-Medium.otf",
+        "semibold": "Inter-SemiBold.otf",
+        "bold": "Inter-Bold.otf",
+        "display": "InterDisplay-Bold.otf",
+    }
+    for d in FONT_DIRS:
+        path = d / files[weight]
+        if path.exists():
+            return ImageFont.truetype(str(path), size)
+    raise FileNotFoundError("Inter font not found: install it with 'sudo apt-get install fonts-inter' "
+                            "or put the Inter .otf files in a fonts/ folder")
+
+
+def text_w(d: ImageDraw.ImageDraw, s: str, f) -> int:
+    return int(d.textlength(s, font=f))
+
+
+def wrap(d, s: str, f, max_w: int) -> list[str]:
+    lines, cur = [], ""
+    for word in s.split():
+        trial = f"{cur} {word}".strip()
+        if text_w(d, trial, f) <= max_w or not cur:
+            cur = trial
+        else:
+            lines.append(cur)
+            cur = word
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def draw_lines(d, xy, lines, f, fill, spacing=1.12):
+    x, y = xy
+    for ln in lines:
+        d.text((x, y), ln, font=f, fill=fill)
+        y += int(f.size * spacing)
+    return y
+
+
+def new_slide():
+    im = Image.new("RGB", (W, H), BG)
+    return im, ImageDraw.Draw(im, "RGBA")
+
+
+def header(d, config, day: date, right: str | None = None):
+    f = font("semibold", 28)
+    d.text((M, M), config["brand"].upper(), font=f, fill=INK, spacing=4)
+    ds = day.strftime("%A, %B ") + str(day.day)
+    fr = font("medium", 28)
+    d.text((W - M - text_w(d, right or ds, fr), M), right or ds, font=fr, fill=MUTED)
+    d.line([(M, M + 50), (W - M, M + 50)], fill=LINE, width=2)
+
+
+def footer(d, config, left: str, page: int, pages: int):
+    f = font("medium", 26)
+    y = H - M - 14
+    d.line([(M, y - 26), (W - M, y - 26)], fill=LINE, width=2)
+    d.text((M, y - 8), left, font=f, fill=MUTED)
+    pg = f"{config.get('handle', '')}   {page}/{pages}"
+    d.text((W - M - text_w(d, pg, f), y - 8), pg, font=f, fill=MUTED)
+
+
+def legend(d, x, y):
+    f = font("medium", 28)
+    for name, col in STATUS_COLORS.items():
+        d.rounded_rectangle([x, y + 5, x + 26, y + 31], radius=6, fill=col)
+        d.text((x + 32, y), name, font=f, fill=INK)
+        x += 32 + text_w(d, name, f) + 34
+    return x
+
+
+def strip(d, fc: RouteForecast, x, y, w, h, radius=8, show_scores=False):
+    n = len(fc.hours)
+    gap = 3
+    cw = (w - gap * (n - 1)) / n
+    for k, hr in enumerate(fc.hours):
+        x0 = x + k * (cw + gap)
+        d.rounded_rectangle([x0, y, x0 + cw, y + h], radius=radius, fill=STATUS_COLORS[hr.status])
+        if show_scores:
+            f = font("semibold", 32 if cw >= 64 else 28)
+            s = str(hr.score)
+            d.text((x0 + cw / 2 - text_w(d, s, f) / 2, y + h / 2 - f.size * 0.6), s, font=f, fill=(255, 255, 255))
+    return cw, gap
+
+
+def hour_ticks(d, fc: RouteForecast, x, y, w, size=26):
+    n = len(fc.hours)
+    gap = 3
+    cw = (w - gap * (n - 1)) / n
+    f = font("medium", size)
+    for k, hr in enumerate(fc.hours):
+        if (hr.hour - fc.hours[0].hour) % 2 == 0:
+            lab = fmt_hour(hr.hour)
+            cx = x + k * (cw + gap) + cw / 2
+            tx = min(max(cx - text_w(d, lab, f) / 2, x), x + w - text_w(d, lab, f))
+            d.text((tx, y), lab, font=f, fill=MUTED)
+
+
+def window_text(fc: RouteForecast) -> str:
+    if not fc.best_window:
+        return "No good window"
+    a, b = fc.best_window
+    if b - a >= 10:
+        return "All day"
+    return f"{fmt_hour(a)} to {fmt_hour(b)}"
+
+
+# ---------------------------------------------------------------- cover
+
+def cover(config, forecasts: list[RouteForecast], day: date, pages: int) -> Image.Image:
+    im, d = new_slide()
+    header(d, config, day)
+    main, sub = headline(forecasts)
+
+    y = M + 84
+    f_head = font("display", 88)
+    y = draw_lines(d, (M, y), wrap(d, main, f_head, W - 2 * M), f_head, INK, 1.04)
+    y += 10
+    f_sub = font("medium", 32)
+    y = draw_lines(d, (M, y), wrap(d, sub, f_sub, W - 2 * M), f_sub, MUTED, 1.25)
+
+    y += 28
+    card_top = y
+    rows = len(forecasts)
+    row_h = min(100, int((H - M - 140 - card_top - 96) / rows))
+    card_h = 28 + rows * row_h + 52
+    d.rounded_rectangle([M - 24, card_top, W - M + 24, card_top + card_h], radius=28, fill=CARD)
+    y = card_top + 30
+    f_name = font("semibold", 32)
+    f_win = font("medium", 28)
+    for fc in forecasts:
+        d.text((M, y), fc.route["name"], font=f_name, fill=INK)
+        wt = "Best " + window_text(fc) if fc.best_window else "No good window"
+        d.text((W - M - text_w(d, wt, f_win), y + 4), wt, font=f_win, fill=MUTED)
+        strip(d, fc, M, y + 44, W - 2 * M, 28, radius=6)
+        y += row_h
+    hour_ticks(d, forecasts[0], M, y - 12, W - 2 * M)
+
+    legend(d, M, card_top + card_h + 24)
+    footer(d, config, "Swipe for each route  →", 1, pages)
+    return im
+
+
+# ---------------------------------------------------------------- route slide
+
+def route_slide(config, fc: RouteForecast, day: date, page: int, pages: int) -> Image.Image:
+    im, d = new_slide()
+    header(d, config, day)
+    r = fc.route
+
+    y = M + 84
+    f_name = font("display", 76)
+    y = draw_lines(d, (M, y), wrap(d, r["name"], f_name, W - 2 * M), f_name, INK, 1.05)
+    f_meta = font("medium", 30)
+    meta = f"{r.get('area', '')}  ·  {r.get('kind', '')}  ·  {r.get('distance_km', '?')} km"
+    if text_w(d, meta, f_meta) > W - 2 * M:  # too long: drop the route type
+        meta = f"{r.get('area', '')}  ·  {r.get('distance_km', '?')} km"
+    d.text((M, y + 6), meta, font=f_meta, fill=MUTED)
+    y += 70
+
+    f_sum = font("semibold", 44)
+    y = draw_lines(d, (M, y), wrap(d, fc.summary, f_sum, W - 2 * M), f_sum, INK, 1.2)
+    y += 30
+
+    # chart card
+    card_top = y
+    card_h = 290
+    d.rounded_rectangle([M - 24, card_top, W - M + 24, card_top + card_h], radius=28, fill=CARD)
+    f_lab = font("semibold", 26)
+    d.text((M, card_top + 24), "SURFACE + RIDE SCORE", font=f_lab, fill=MUTED)
+    rl = "BARS: RAIN"
+    d.text((W - M - text_w(d, rl, f_lab), card_top + 26), rl, font=f_lab, fill=MUTED)
+    sy = card_top + 68
+    strip(d, fc, M, sy, W - 2 * M, 84, radius=10, show_scores=True)
+
+    # rain bars under the strip
+    by = sy + 92
+    bar_h = 46
+    n = len(fc.hours)
+    gap = 3
+    cw = (W - 2 * M - gap * (n - 1)) / n
+    for k, hr in enumerate(fc.hours):
+        x0 = M + k * (cw + gap)
+        prob_h = bar_h * hr.rain_prob / 100
+        d.rectangle([x0, by + bar_h - prob_h, x0 + cw, by + bar_h], fill=(60, 116, 214, 60))
+        mm_h = min(bar_h, bar_h * hr.rain_mm / 2.0)
+        if mm_h > 0:
+            d.rectangle([x0 + cw * 0.25, by + bar_h - mm_h, x0 + cw * 0.75, by + bar_h], fill=STATUS_COLORS["Rain"])
+    hour_ticks(d, fc, M, by + bar_h + 8, W - 2 * M)
+
+    # stats grid
+    y = card_top + card_h + 28
+    tmin, tmax = fc.temp_range
+    stats = [
+        ("BEST WINDOW", window_text(fc), f"Score {max(h.score for h in fc.hours)}, {score_label(max(h.score for h in fc.hours)).lower()}"),
+        ("TEMPERATURE", f"{tmin:.0f}° to {tmax:.0f}°C", "In daylight"),
+        ("WIND", f"{fc.wind_dir} {fc.wind_max:.0f} km/h", f"Gusts to {fc.gust_max:.0f} km/h"),
+        ("RAIN TODAY" if fc.rain_total >= 0.1 else "UV INDEX",
+         f"{fc.rain_total:.1f} mm" if fc.rain_total >= 0.1 else f"{fc.uv_max:.0f} max",
+         f"UV max {fc.uv_max:.0f}" if fc.rain_total >= 0.1 else ("Sunscreen" if fc.uv_max >= 6 else "Low to moderate")),
+    ]
+    cell_w = (W - 2 * M - 24) / 2
+    cell_h = 158
+    f_k = font("semibold", 26)
+    f_v = font("bold", 44)
+    f_s = font("medium", 28)
+    for k, (key, val, small) in enumerate(stats):
+        cx = M + (k % 2) * (cell_w + 24)
+        cy = y + (k // 2) * (cell_h + 20)
+        d.rounded_rectangle([cx - 4, cy, cx + cell_w + 4, cy + cell_h], radius=22, fill=CARD)
+        d.text((cx + 22, cy + 18), key, font=f_k, fill=MUTED)
+        d.text((cx + 22, cy + 52), val, font=f_v, fill=INK)
+        d.text((cx + 22, cy + 110), small, font=f_s, fill=MUTED)
+    y += 2 * cell_h + 20 + 22
+
+    if fc.lagging_point:
+        lag_from = fc.point_dry_from.get(fc.lagging_point)
+        when = f"not dry until {fmt_hour(lag_from)}" if lag_from is not None else "stays wet all day"
+        msg = f"Slowest to dry: {fc.lagging_point}, {when}."
+        f_n = font("medium", 30)
+        lines = wrap(d, msg, f_n, W - 2 * M)
+        box_h = 36 + len(lines) * 38
+        d.rounded_rectangle([M - 24, y, W - M + 24, y + box_h], radius=20, fill=(227, 162, 26, 40))
+        draw_lines(d, (M, y + 16), lines, f_n, INK, 1.25)
+
+    footer(d, config, "Estimate. Watch for puddles and leaves.", page, pages)
+    return im
+
+
+# ---------------------------------------------------------------- closing slide
+
+def how_it_works(config, day: date, page: int, pages: int) -> Image.Image:
+    im, d = new_slide()
+    header(d, config, day)
+    y = M + 92
+    f_h = font("display", 84)
+    y = draw_lines(d, (M, y), ["How this works"], f_h, INK)
+    y += 24
+    f_b = font("regular", 32)
+    paras = [
+        "Every morning we take the last two days of rain plus today's forecast and estimate how much water is still on each route, hour by hour.",
+        "Sun, wind and dry air dry the surface. Shade from trees and cliffs slows it down, and car traffic speeds it up.",
+        "The ride score (0 to 100) adds rain chance, wind, cold, heat and UV.",
+    ]
+    for ptxt in paras:
+        y = draw_lines(d, (M, y), wrap(d, ptxt, f_b, W - 2 * M), f_b, INK, 1.38)
+        y += 22
+
+    y += 16
+    d.rounded_rectangle([M - 24, y, W - M + 24, y + 250], radius=28, fill=INK)
+    f_c = font("display", 50)
+    f_c2 = font("medium", 30)
+    d.text((M, y + 40), "Did we get it right?", font=f_c, fill=BG)
+    yy = draw_lines(d, (M, y + 112), wrap(d, "Comment with your route and what the road was like. Every report makes tomorrow's forecast better.", f_c2, W - 2 * M), f_c2, (210, 214, 220), 1.3)
+
+    f_s = font("medium", 26)
+    draw_lines(d, (M, H - M - 136), wrap(d, "It's an estimate, not a guarantee. Weather data by Open-Meteo.com (CC BY 4.0).", f_s, W - 2 * M), f_s, MUTED, 1.3)
+    footer(d, config, "Save this post to check routes later", page, pages)
+    return im
+
+
+def render_all(config, forecasts: list[RouteForecast], day: date, out_dir: Path) -> list[Path]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pages = len(forecasts) + 2
+    if pages > 10:
+        raise ValueError("Instagram carousels allow at most 10 slides; use 8 routes or fewer.")
+    images = [cover(config, forecasts, day, pages)]
+    for i, fc in enumerate(forecasts):
+        images.append(route_slide(config, fc, day, i + 2, pages))
+    images.append(how_it_works(config, day, pages, pages))
+    paths = []
+    for i, im in enumerate(images, 1):
+        p = out_dir / f"slide_{i:02d}.jpg"
+        im.save(p, "JPEG", quality=90, subsampling=0)
+        paths.append(p)
+    return paths

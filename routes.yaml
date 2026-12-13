@@ -1,0 +1,109 @@
+# Routes featured in the daily post (one slide each, in this order).
+# Busiest commuter corridors first (City of Vancouver bike counters), then the
+# North Shore (wetter) and the classic recreational road loops.
+# Instagram allows at most 10 slides: cover + routes + "how it works", so keep routes <= 8.
+#
+# Each route is sampled at a few points. Per point:
+#   shade    0..1  how much direct sun the pavement misses (tree canopy, cliffs, buildings)
+#   shelter  0..1  how sheltered from wind (forest = high, open waterfront = low)
+#   traffic  0..1  car traffic on the surface (tyres and spray speed up drying)
+# A route shows what most of it looks like; the slowest-drying point is called out on its slide.
+# Coordinates are approximate; tweak shade/shelter as you learn from real rides.
+
+brand: "Pedal Hour"
+handle: "@pedalhour.yvr"   # shown on slides
+timezone: "America/Vancouver"
+day_start_hour: 7    # hours shown on the slides (7am covers the morning commute)
+day_end_hour: 21
+
+routes:
+  - id: burrard
+    name: "Burrard Bridge & Hornby"
+    area: "Kits to downtown"
+    kind: "Protected lane"
+    distance_km: 3
+    points:
+      - {label: "Burrard & Cornwall", lat: 49.2715, lon: -123.1455, shade: 0.20, shelter: 0.3, traffic: 0.1}
+      - {label: "Burrard Bridge deck", lat: 49.2755, lon: -123.1365, shade: 0.00, shelter: 0.0, traffic: 0.1}
+      - {label: "Hornby downtown", lat: 49.2817, lon: -123.1243, shade: 0.55, shelter: 0.7, traffic: 0.2}
+
+  - id: unionadanac
+    name: "Union-Adanac"
+    area: "Main St to Renfrew"
+    kind: "Bikeway"
+    distance_km: 5
+    points:
+      - {label: "Union at Hawks", lat: 49.2777, lon: -123.0895, shade: 0.30, shelter: 0.5, traffic: 0.2}
+      - {label: "Adanac at Commercial", lat: 49.2776, lon: -123.0697, shade: 0.35, shelter: 0.5, traffic: 0.1}
+      - {label: "Adanac at Nanaimo", lat: 49.2776, lon: -123.0566, shade: 0.35, shelter: 0.5, traffic: 0.1}
+      - {label: "Adanac at Renfrew", lat: 49.2777, lon: -123.0440, shade: 0.30, shelter: 0.4, traffic: 0.1}
+
+  - id: falsecreek
+    name: "False Creek Seawall"
+    area: "Science World to Granville Island"
+    kind: "Bike path"
+    distance_km: 5
+    points:
+      - {label: "Science World", lat: 49.2730, lon: -123.1030, shade: 0.10, shelter: 0.1, traffic: 0.0}
+      - {label: "David Lam Park", lat: 49.2723, lon: -123.1240, shade: 0.15, shelter: 0.2, traffic: 0.0}
+      - {label: "Olympic Village", lat: 49.2708, lon: -123.1080, shade: 0.10, shelter: 0.2, traffic: 0.0}
+      - {label: "Granville Island", lat: 49.2710, lon: -123.1350, shade: 0.35, shelter: 0.3, traffic: 0.0}
+
+  - id: tenth
+    name: "10th Avenue"
+    area: "Cambie to Clark"
+    kind: "Bikeway"
+    distance_km: 3
+    points:
+      - {label: "10th at Cambie", lat: 49.2620, lon: -123.1150, shade: 0.35, shelter: 0.5, traffic: 0.3}
+      - {label: "10th at Main", lat: 49.2622, lon: -123.1005, shade: 0.30, shelter: 0.5, traffic: 0.3}
+      - {label: "10th at Clark", lat: 49.2622, lon: -123.0775, shade: 0.25, shelter: 0.4, traffic: 0.3}
+
+  - id: stanleylionsgate
+    name: "Stanley Park & Lions Gate"
+    area: "Seawall, Park Drive, bridge to North Van"
+    kind: "Path & bridge"
+    distance_km: 12
+    points:
+      - {label: "Coal Harbour seawall", lat: 49.2935, lon: -123.1290, shade: 0.10, shelter: 0.1, traffic: 0.0}
+      - {label: "Third Beach cliffs", lat: 49.3000, lon: -123.1560, shade: 0.50, shelter: 0.2, traffic: 0.0}
+      - {label: "Prospect Point forest", lat: 49.3130, lon: -123.1410, shade: 0.60, shelter: 0.7, traffic: 0.3}
+      - {label: "Lions Gate Bridge deck", lat: 49.3160, lon: -123.1385, shade: 0.00, shelter: 0.0, traffic: 0.0}
+      - {label: "Bridge north end", lat: 49.3238, lon: -123.1307, shade: 0.25, shelter: 0.3, traffic: 0.0}
+
+  - id: spirittrail
+    name: "North Shore Spirit Trail"
+    area: "Ambleside to Lower Lonsdale"
+    kind: "Greenway & path"
+    distance_km: 7
+    points:
+      - {label: "Ambleside", lat: 49.3265, lon: -123.1555, shade: 0.15, shelter: 0.2, traffic: 0.0}
+      - {label: "Capilano River", lat: 49.3235, lon: -123.1380, shade: 0.45, shelter: 0.5, traffic: 0.0}
+      - {label: "Mosquito Creek", lat: 49.3140, lon: -123.0960, shade: 0.30, shelter: 0.4, traffic: 0.0}
+      - {label: "Lower Lonsdale", lat: 49.3100, lon: -123.0820, shade: 0.30, shelter: 0.5, traffic: 0.1}
+
+  - id: marinedrive
+    name: "Marine Drive to Horseshoe Bay"
+    area: "Park Royal to Horseshoe Bay"
+    kind: "Road"
+    distance_km: 16
+    points:
+      - {label: "Park Royal", lat: 49.3270, lon: -123.1400, shade: 0.20, shelter: 0.3, traffic: 0.7}
+      - {label: "Dundarave", lat: 49.3340, lon: -123.1850, shade: 0.30, shelter: 0.3, traffic: 0.6}
+      - {label: "Lighthouse Park", lat: 49.3400, lon: -123.2300, shade: 0.60, shelter: 0.6, traffic: 0.5}
+      - {label: "Horseshoe Bay", lat: 49.3740, lon: -123.2720, shade: 0.30, shelter: 0.4, traffic: 0.5}
+
+  - id: ubc
+    name: "Point Grey & UBC Loop"
+    area: "Point Grey Rd, Spanish Banks, Marine Dr"
+    kind: "Road & greenway"
+    distance_km: 22
+    points:
+      - {label: "Point Grey Rd", lat: 49.2715, lon: -123.1700, shade: 0.30, shelter: 0.3, traffic: 0.1}
+      - {label: "Spanish Banks", lat: 49.2765, lon: -123.2100, shade: 0.10, shelter: 0.1, traffic: 0.0}
+      - {label: "NW Marine hill", lat: 49.2735, lon: -123.2230, shade: 0.40, shelter: 0.3, traffic: 0.5}
+      - {label: "SW Marine", lat: 49.2500, lon: -123.2330, shade: 0.50, shelter: 0.5, traffic: 0.6}
+      - {label: "16th Ave forest", lat: 49.2560, lon: -123.2150, shade: 0.70, shelter: 0.7, traffic: 0.6}
+
+# Not included (max 8 routes): Cypress and Seymour climbs, Arbutus Greenway,
+# Central Valley Greenway. Copy a route block in to swap one for another.

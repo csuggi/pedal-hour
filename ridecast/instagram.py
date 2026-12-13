@@ -1,0 +1,95 @@
+"""Publish a carousel with the Instagram API (Instagram Login flavour).
+
+Flow (Meta's content publishing API):
+  1. one container per image:   POST /{ig_user_id}/media  image_url=..., is_carousel_item=true
+  2. a carousel container:      POST /{ig_user_id}/media  media_type=CAROUSEL, children=..., caption=...
+  3. publish it:                POST /{ig_user_id}/media_publish  creation_id=...
+Images must be public JPEG URLs that Meta's servers can download.
+"""
+from __future__ import annotations
+
+import os
+import time
+
+import requests
+
+GRAPH_VERSION = os.environ.get("IG_GRAPH_VERSION", "v25.0")
+BASE = f"https://graph.instagram.com/{GRAPH_VERSION}"
+
+
+class InstagramError(RuntimeError):
+    pass
+
+
+def _check(r: requests.Response) -> dict:
+    try:
+        data = r.json()
+    except ValueError:
+        raise InstagramError(f"HTTP {r.status_code}: {r.text[:300]}")
+    if r.status_code >= 400 or "error" in data:
+        err = data.get("error", data)
+        raise InstagramError(f"HTTP {r.status_code}: {err}")
+    return data
+
+
+def _post(path: str, token: str, **params) -> dict:
+    return _check(requests.post(f"{BASE}/{path}", data={**params, "access_token": token}, timeout=60))
+
+
+def _get(path: str, token: str, **params) -> dict:
+    return _check(requests.get(f"{BASE}/{path}", params={**params, "access_token": token}, timeout=60))
+
+
+def _wait_ready(container_id: str, token: str, timeout_s: int = 600) -> None:
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        status = _get(container_id, token, fields="status_code,status").get("status_code")
+        if status == "FINISHED":
+            return
+        if status in ("ERROR", "EXPIRED"):
+            detail = _get(container_id, token, fields="status")
+            raise InstagramError(f"Container {container_id} {status}: {detail}")
+        time.sleep(15)
+    raise InstagramError(f"Container {container_id} not ready after {timeout_s}s")
+
+
+def check_image_urls(urls: list[str], attempts: int = 12) -> None:
+    """Make sure every image is publicly reachable as a JPEG before asking Meta to fetch it."""
+    for url in urls:
+        for i in range(attempts):
+            try:
+                r = requests.head(url, timeout=20, allow_redirects=True)
+                ctype = r.headers.get("content-type", "")
+                if r.status_code == 200 and "image" in ctype:
+                    break
+                if r.status_code == 200:
+                    raise InstagramError(f"{url} is served as '{ctype}', not an image. Use GitHub Pages or another host.")
+            except requests.RequestException:
+                pass
+            time.sleep(10)
+        else:
+            raise InstagramError(f"Image not reachable: {url}")
+
+
+def publish_carousel(image_urls: list[str], caption: str, ig_user_id: str, token: str) -> str:
+    if not 2 <= len(image_urls) <= 10:
+        raise InstagramError("A carousel needs 2 to 10 images.")
+    children = []
+    for url in image_urls:
+        c = _post(f"{ig_user_id}/media", token, image_url=url, is_carousel_item="true")
+        children.append(c["id"])
+    for cid in children:
+        _wait_ready(cid, token)
+    carousel = _post(f"{ig_user_id}/media", token, media_type="CAROUSEL",
+                     children=",".join(children), caption=caption)
+    _wait_ready(carousel["id"], token)
+    published = _post(f"{ig_user_id}/media_publish", token, creation_id=carousel["id"])
+    return published["id"]
+
+
+def refresh_token(token: str) -> tuple[str, int]:
+    """Long-lived tokens last 60 days; refreshing (allowed once the token is 24h old) resets that."""
+    r = requests.get("https://graph.instagram.com/refresh_access_token",
+                     params={"grant_type": "ig_refresh_token", "access_token": token}, timeout=30)
+    data = _check(r)
+    return data["access_token"], int(data.get("expires_in", 0))

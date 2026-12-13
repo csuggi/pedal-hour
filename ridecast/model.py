@@ -1,0 +1,340 @@
+"""Road-surface drying model, rideability score and best ride window.
+
+The surface model is a simple water balance per point, per hour:
+
+    water += rain                        (capped: beyond ~1 mm it runs off)
+    water -= drying                      (sun + wind/dry-air + tyre traffic)
+
+drying (mm/h) =
+    SUN_COEF * sunshine(kW/m2) * (1 - shade)                       radiation
+  + AIR_COEF * (0.5 + wind(m/s) * (1 - shelter)) * VPD(kPa)        evaporation into dry, moving air
+  all multiplied by (1 + TRAFFIC_COEF * traffic)
+
+Night-time dew is added when the air is saturated. These coefficients are a
+starting point: tune them against what you actually see on the road
+(data/forecast_log.csv keeps every forecast so you can compare).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from datetime import datetime
+
+WATER_CAP_MM = 1.0
+SUN_COEF = 0.50
+AIR_COEF = 0.08
+TRAFFIC_COEF = 0.5
+DEW_MM_PER_H = 0.006
+
+# Wetness thresholds (mm of water on the surface)
+DAMP_MM = 0.03
+WET_MM = 0.20
+RAINING_MM_PER_H = 0.25
+
+STATUSES = ["Dry", "Damp", "Wet", "Rain"]  # ordered by severity
+
+
+def _num(x, default=0.0):
+    return default if x is None else float(x)
+
+
+def vpd_kpa(temp_c: float, rh: float) -> float:
+    es = 0.6108 * math.exp(17.27 * temp_c / (temp_c + 237.3))
+    return max(0.0, es * (1 - rh / 100.0))
+
+
+def surface_water(series: dict, point: dict) -> list[float]:
+    shade = point.get("shade", 0.0)
+    shelter = point.get("shelter", 0.0)
+    traffic = point.get("traffic", 0.0)
+    w = 0.0
+    out = []
+    for i in range(len(series["time"])):
+        rain = _num(series["precipitation"][i])
+        t = _num(series["temperature_2m"][i], 8)
+        rh = _num(series["relative_humidity_2m"][i], 85)
+        wind_ms = _num(series["wind_speed_10m"][i]) / 3.6
+        sw = _num(series["shortwave_radiation"][i])
+        vpd = vpd_kpa(t, rh)
+
+        w = min(WATER_CAP_MM, w + rain)
+        drying = SUN_COEF * (sw / 1000.0) * (1 - shade)
+        drying += AIR_COEF * (0.5 + wind_ms * (1 - shelter)) * vpd
+        drying *= 1 + TRAFFIC_COEF * traffic
+        if vpd < 0.03 and sw < 20 and rain == 0:  # saturated night air: dew
+            drying -= DEW_MM_PER_H * (1 - shelter * 0.5)
+        w = min(WATER_CAP_MM, max(0.0, w - drying))
+        out.append(w)
+    return out
+
+
+def status_for(water_mm: float, rain_mm: float) -> str:
+    if rain_mm >= RAINING_MM_PER_H:
+        return "Rain"
+    if water_mm >= WET_MM:
+        return "Wet"
+    if water_mm >= DAMP_MM:
+        return "Damp"
+    return "Dry"
+
+
+def compass(deg: float) -> str:
+    names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+    return names[int((deg % 360) / 45 + 0.5) % 8]
+
+
+def ride_score(status: str, rain_prob: float, temp: float, wind: float, gust: float, uv: float) -> int:
+    s = 100.0
+    s -= {"Dry": 0, "Damp": 18, "Wet": 40, "Rain": 65}[status]
+    s -= 0.25 * rain_prob
+    if wind > 20:
+        s -= (wind - 20) * 1.5
+    if gust > 45:
+        s -= 10
+    if temp < 5:
+        s -= (5 - temp) * 4
+    if temp > 27:
+        s -= (temp - 27) * 4
+    if uv >= 7:
+        s -= 6
+    return int(max(0, min(100, round(s))))
+
+
+def score_label(score: int) -> str:
+    if score >= 80:
+        return "Great"
+    if score >= 60:
+        return "Good"
+    if score >= 40:
+        return "Meh"
+    return "Skip"
+
+
+def fmt_hour(h: int) -> str:
+    if h == 0 or h == 24:
+        return "midnight"
+    if h == 12:
+        return "noon"
+    return f"{h % 12}{'am' if h < 12 else 'pm'}"
+
+
+@dataclass
+class HourForecast:
+    hour: int
+    status: str
+    water_mm: float
+    rain_mm: float
+    rain_prob: float
+    temp: float
+    wind: float
+    gust: float
+    wind_dir: float
+    uv: float
+    daylight: bool
+    score: int
+
+
+@dataclass
+class RouteForecast:
+    route: dict
+    hours: list[HourForecast]
+    best_window: tuple[int, int] | None  # (start_hour, end_hour_exclusive)
+    summary: str
+    lagging_point: str | None
+    point_dry_from: dict = field(default_factory=dict)
+
+    @property
+    def temp_range(self):
+        t = [h.temp for h in self.hours if h.daylight] or [h.temp for h in self.hours]
+        return min(t), max(t)
+
+    @property
+    def wind_max(self):
+        return max(h.wind for h in self.hours if h.daylight) if any(h.daylight for h in self.hours) else 0
+
+    @property
+    def gust_max(self):
+        return max((h.gust for h in self.hours if h.daylight), default=0)
+
+    @property
+    def wind_dir(self):
+        day = [h for h in self.hours if h.daylight] or self.hours
+        x = sum(math.sin(math.radians(h.wind_dir)) * h.wind for h in day)
+        y = sum(math.cos(math.radians(h.wind_dir)) * h.wind for h in day)
+        return compass(math.degrees(math.atan2(x, y)))
+
+    @property
+    def uv_max(self):
+        return max((h.uv for h in self.hours), default=0)
+
+    @property
+    def rain_total(self):
+        return sum(h.rain_mm for h in self.hours)
+
+
+def _today_indices(times: list[str]) -> list[int]:
+    today = times[-1][:10]
+    return [i for i, t in enumerate(times) if t.startswith(today)]
+
+
+def _best_window(hours: list[HourForecast], min_score: int = 60):
+    best, best_val = None, 0.0
+    n = len(hours)
+    for i in range(n):
+        if not hours[i].daylight or hours[i].score < min_score:
+            continue
+        total = 0
+        for j in range(i, n):
+            h = hours[j]
+            if not h.daylight or h.score < min_score:
+                break
+            total += h.score
+            length = j - i + 1
+            val = total * (1 + 0.15 * length)  # prefer longer, still-good windows
+            if val > best_val:
+                best_val, best = val, (hours[i].hour, hours[j].hour + 1)
+    return best
+
+
+def _summary(hours: list[HourForecast]) -> str:
+    # Merge Wet+Rain differently: describe Rain explicitly
+    segs = []
+    for h in hours:
+        if segs and segs[-1][0] == h.status:
+            segs[-1][2] = h.hour + 1
+        else:
+            segs.append([h.status, h.hour, h.hour + 1])
+    # Fold one-hour blips into neighbours to keep the sentence short
+    changed = True
+    while changed and len(segs) > 1:
+        changed = False
+        for k, s in enumerate(segs):
+            if s[2] - s[1] == 1 and len(segs) > 1:
+                if k < len(segs) - 1:      # fold into the next segment
+                    segs[k + 1][1] = s[1]
+                else:
+                    segs[k - 1][2] = s[2]
+                segs.pop(k)
+                # merge equal neighbours
+                merged = []
+                for t in segs:
+                    if merged and merged[-1][0] == t[0]:
+                        merged[-1][2] = t[2]
+                    else:
+                        merged.append(t)
+                segs = merged
+                changed = True
+                break
+    words = {"Dry": "dry", "Damp": "damp", "Wet": "wet", "Rain": "rain"}
+    if len(segs) == 1:
+        return f"{words[segs[0][0]].capitalize()} all day"
+    segs = segs[:4]
+    parts = []
+    for k, (st, a, b) in enumerate(segs):
+        w = words[st]
+        if k == len(segs) - 1:
+            parts.append(f"{w} after")
+        else:
+            parts.append(f"{w} until {fmt_hour(b)}")
+    parts[0] = parts[0].capitalize()
+    return ", ".join(parts)
+
+
+def forecast_route(route: dict, weather: dict, day_start: int, day_end: int) -> RouteForecast:
+    point_water = {}
+    point_series = {}
+    for i, p in enumerate(route["points"]):
+        key = f"{route['id']}:{i}"
+        s = weather[key]
+        point_series[i] = s
+        point_water[i] = surface_water(s, p)
+
+    s0 = point_series[0]
+    idx = _today_indices(s0["time"])
+    sunrise = datetime.fromisoformat(s0["sunrise"])
+    sunset = datetime.fromisoformat(s0["sunset"])
+
+    hours = []
+    for i in idx:
+        hr = int(s0["time"][i][11:13])
+        if hr < day_start or hr >= day_end:
+            continue
+        pts = range(len(route["points"]))
+        # Route surface = what most of the route looks like (about two-thirds of its
+        # points); the slowest section is called out separately on the slide.
+        waters = sorted(point_water[p][i] for p in pts)
+        water = waters[round(0.67 * (len(waters) - 1))]
+        rains = sorted(_num(point_series[p]["precipitation"][i]) for p in pts)
+        rain = rains[round(0.67 * (len(rains) - 1))]
+        prob = max(_num(point_series[p]["precipitation_probability"][i]) for p in pts)
+        temp = sum(_num(point_series[p]["temperature_2m"][i]) for p in pts) / len(pts)
+        wind = max(_num(point_series[p]["wind_speed_10m"][i]) for p in pts)
+        gust = max(_num(point_series[p]["wind_gusts_10m"][i]) for p in pts)
+        wdir = _num(point_series[0]["wind_direction_10m"][i])
+        uv = max(_num(point_series[p]["uv_index"][i]) for p in pts)
+        t = datetime.fromisoformat(s0["time"][i])
+        daylight = sunrise.replace(minute=0) <= t < sunset
+        st = status_for(water, rain)
+        hours.append(HourForecast(hr, st, water, rain, prob, temp, wind, gust, wdir, uv, daylight,
+                                  ride_score(st, prob, temp, wind, gust, uv)))
+
+    # Which point dries last? (useful note on the slide)
+    dry_from = {}
+    for p, pt in enumerate(route["points"]):
+        dry_from[pt["label"]] = next(
+            (int(s0["time"][i][11:13]) for i in idx
+             if day_start <= int(s0["time"][i][11:13]) < day_end and point_water[p][i] < DAMP_MM),
+            None)
+    lagging = None
+    vals = [v for v in dry_from.values() if v is not None]
+    if vals and len(dry_from) > 1:
+        earliest = min(vals)
+        def lateness(v):
+            return 99 if v is None else v
+        worst_label, worst = max(dry_from.items(), key=lambda kv: lateness(kv[1]))
+        if lateness(worst) - earliest >= 2:
+            lagging = worst_label
+
+    return RouteForecast(route, hours, _best_window(hours), _summary(hours), lagging, dry_from)
+
+
+def forecast_all(config: dict, weather: dict) -> list[RouteForecast]:
+    ds, de = config.get("day_start_hour", 6), config.get("day_end_hour", 21)
+    return [forecast_route(r, weather, ds, de) for r in config["routes"]]
+
+
+def headline(forecasts: list[RouteForecast]) -> tuple[str, str]:
+    """Big cover line + smaller sub-line, from the median route."""
+    n_hours = len(forecasts[0].hours)
+    sev = {s: i for i, s in enumerate(STATUSES)}
+    med = []
+    for k in range(n_hours):
+        vals = sorted(sev[f.hours[k].status] for f in forecasts)
+        med.append(vals[len(vals) // 2])
+    hours = [h.hour for h in forecasts[0].hours]
+    daylight = [h.daylight for h in forecasts[0].hours]
+    day_med = [m for m, d in zip(med, daylight) if d] or med
+
+    good = [f for f in forecasts if f.best_window]
+    if all(m == 0 for m in day_med):
+        main = "Dry roads all day"
+    elif all(m >= 2 for m in day_med):
+        main = "Wet day. Fenders on."
+    elif med[0] >= 1 and any(m <= 1 for m in day_med):
+        first_ok = next(h for h, m, d in zip(hours, med, daylight) if m <= 1 and d)
+        main = f"Roads drying by {fmt_hour(first_ok)}"
+    elif med[0] == 0 and any(m >= 2 for m in med):
+        first_wet = next(h for h, m in zip(hours, med) if m >= 2)
+        main = f"Dry until {fmt_hour(first_wet)}"
+    else:
+        main = "Mixed roads today"
+
+    if good:
+        starts = sorted(f.best_window[0] for f in good)
+        ends = sorted(f.best_window[1] for f in good)
+        a, b = starts[len(starts)//2], ends[len(ends)//2]
+        sub = "Good riding all day on most routes" if b - a >= 10 else \
+            f"Best window on most routes: {fmt_hour(a)} to {fmt_hour(b)}"
+    else:
+        sub = "No great riding window today"
+    return main, sub

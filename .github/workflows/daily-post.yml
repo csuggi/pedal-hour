@@ -1,0 +1,87 @@
+name: Daily Pedal Hour post
+
+on:
+  schedule:
+    # GitHub cron is UTC: 13:37 UTC = 5:37am Vancouver in winter, 6:37am in summer.
+    # Scheduled runs can start 5-30 min late when GitHub is busy.
+    - cron: "37 13 * * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Post to Instagram (untick to only render the slides)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install fonts and Python packages
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter
+          pip install -r requirements.txt
+
+      - name: Forecast and render slides
+        env:
+          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
+        run: python main.py --out build/today
+
+      - name: Keep the slides as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: slides
+          path: build/today
+          retention-days: 14
+
+      # Instagram downloads images from a public URL. The slides go to a "media"
+      # branch that is overwritten every day, so the repo doesn't grow.
+      - name: Upload slides to the media branch
+        id: media
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DAY=$(TZ=America/Vancouver date +%F)
+          mkdir -p /tmp/media/posts/$DAY
+          cp build/today/*.jpg /tmp/media/posts/$DAY/
+          cd /tmp/media
+          git init -q -b media
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -qm "Slides for $DAY"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" media
+          echo "base=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/media/posts/$DAY" >> "$GITHUB_OUTPUT"
+
+      - name: Post to Instagram
+        if: github.event_name == 'schedule' || inputs.publish
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IMAGE_BASE_URL: ${{ steps.media.outputs.base }}
+        run: python publish.py build/today
+
+      # Committing the forecast log also counts as repo activity, which stops
+      # GitHub from switching off this schedule after 60 quiet days.
+      - name: Save the forecast log
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/ 2>/dev/null || true
+          git diff --cached --quiet || git commit -qm "Forecast log $(TZ=America/Vancouver date +%F)"
+          git push -q || (git pull -q --rebase && git push -q)
