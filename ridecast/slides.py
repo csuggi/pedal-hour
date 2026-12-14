@@ -211,7 +211,18 @@ def cover(config, forecasts: list[RouteForecast], day: date, pages: int, afterno
     agree = routes_agree(forecasts)
 
     y = M + 84
-    f_head = font("display", 88)
+    # Day badge: Instagram's feed isn't in time order, so say plainly which day this is,
+    # big enough to read on the profile grid.
+    f_badge = font("bold", 36)
+    badge = f"{day.strftime('%a').upper()} {day.strftime('%b').upper()} {day.day}"
+    bw = text_w(d, badge, f_badge) + 44
+    d.rounded_rectangle([M, y, M + bw, y + 60], radius=30, fill=INK)
+    d.text((M + 22, y + 10), badge, font=f_badge, fill=BG)
+    y += 82
+    size = 88  # shrink a long headline onto one line (down to 66px) so the route rows keep their room
+    while size > 66 and text_w(d, main, font("display", size)) > W - 2 * M:
+        size -= 2
+    f_head = font("display", size)
     y = draw_lines(d, (M, y), wrap(d, main, f_head, W - 2 * M), f_head, INK, 1.04)
     y += 10
     f_sub = font("medium", 32)
