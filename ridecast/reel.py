@@ -60,7 +60,8 @@ def headline(days) -> str:
     if len(best) == 1:
         return f"Best day to ride in: {best[0].strftime('%A')}"
     if len(best) <= 3:
-        return "Best days to ride in: " + " & ".join(d.strftime("%a") for d in best)
+        names = [d.strftime("%a") for d in best]
+        return "Best days to ride in: " + (", ".join(names[:-1]) + " & " + names[-1])
     return "A mixed week on the bike"
 
 
@@ -70,11 +71,11 @@ def _title(config, days) -> Image.Image:
     im = Image.new("RGB", (RW, RH), BG)
     d = ImageDraw.Draw(im, "RGBA")
     brand_line(d, M, SAFE_TOP, config["brand"].upper() + "  ·  WEEK AHEAD", font("semibold", 34))
-    paste_logo(im, M, SAFE_TOP + 200, 190)
+    paste_logo(im, M, SAFE_TOP + 330, 190)
     a, b = days[0][0], days[-1][0]
     rng = f"{a.strftime('%b')} {a.day} to {b.strftime('%b') + ' ' if b.month != a.month else ''}{b.day}"
     f = font("display", 124)
-    y = draw_lines(d, (M, SAFE_TOP + 440), ["Your week", "on the bike"], f, INK, 1.02)
+    y = draw_lines(d, (M, SAFE_TOP + 570), ["Your week", "on the bike"], f, INK, 1.02)
     d.text((M, y + 30), rng + "  ·  Vancouver & North Shore", font=font("medium", 40), fill=MUTED)
     return im
 
@@ -131,9 +132,9 @@ def _row(d_: date, wins, k: int, row_h: int) -> Image.Image:
 def _end(config) -> Image.Image:
     im = Image.new("RGB", (RW, RH), INK)
     d = ImageDraw.Draw(im, "RGBA")
-    paste_logo(im, M, SAFE_TOP + 160, 190)
+    paste_logo(im, M, SAFE_TOP + 300, 190)
     f = font("display", 104)
-    y = draw_lines(d, (M, SAFE_TOP + 400), ["Ride in", "or not?"], f, BG, 1.02)
+    y = draw_lines(d, (M, SAFE_TOP + 540), ["Ride in", "or not?"], f, BG, 1.02)
     f2 = font("medium", 44)
     y = draw_lines(d, (M, y + 40), wrap(d, "Every weekday at 6:37am: your ride in and ride home, route by route.",
                                          f2, RW - 2 * M), f2, (210, 214, 220), 1.3)
@@ -184,17 +185,24 @@ def render(config, wx: dict, day: date, out_dir: Path) -> Path:
         raise RuntimeError(f"Only {len(days)} days of weather; the Reel needs forecast_days=8.")
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "reel.mp4"
+    # Original soundtrack generated in code (ridecast/sound.py): no licence to track.
+    from . import sound
+    length = (T_TITLE + T_ROW * len(days) + T_HOLD + T_END)
+    music = out_dir / "music.wav"
+    sound.write_wav(music, sound.render(config.get("reel_sound", "bell"), length))
     cmd = ["ffmpeg", "-y", "-loglevel", "error",
            "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{RW}x{RH}", "-r", str(FPS), "-i", "-",
-           "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+           "-i", str(music), "-map", "0:v", "-map", "1:a", "-af", "loudnorm=I=-16:TP=-1.5",
            "-shortest", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-           "-profile:v", "high", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(path)]
+           "-profile:v", "high", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+           "-movflags", "+faststart", str(path)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     for fr in frames(config, days):
         proc.stdin.write(fr.convert("RGB").tobytes())
     proc.stdin.close()
     if proc.wait() != 0:
         raise RuntimeError("ffmpeg failed")
+    music.unlink()
     (out_dir / "caption.txt").write_text(caption(config, days))
     return path  # Instagram uses the first frame (the title card) as the cover
 

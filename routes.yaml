@@ -29,6 +29,7 @@ replace_morning_post: always  # 1pm update carousel (Instagram can't edit a post
                               #              the morning one; otherwise the morning post (and its likes,
                               #              comments and saves) stays and only the 1pm Story goes out
                               #   never      post the update and keep the morning post too
+reel_sound: bell            # weekly Reel soundtrack, made in code: bell, pluck or bright
 location_id: ""           # Facebook Page id of the place to tag (Vancouver); empty = no location tag
 
 routes:
