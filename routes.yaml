@@ -34,6 +34,7 @@ location_id: ""           # Facebook Page id of the place to tag (Vancouver); em
 routes:
   - id: burrard
     name: "Burrard Bridge & Hornby"
+    short: "Burrard"  # used where space is tight
     area: "Kits to downtown"
     kind: "Protected lane"
     distance_km: 3
@@ -44,6 +45,7 @@ routes:
 
   - id: unionadanac
     name: "Union-Adanac"
+    short: "Union-Adanac"  # used where space is tight
     area: "Main St to Renfrew"
     kind: "Bikeway"
     distance_km: 5
@@ -55,6 +57,7 @@ routes:
 
   - id: falsecreek
     name: "False Creek Seawall"
+    short: "False Creek"  # used where space is tight
     area: "Science World to Granville Island"
     kind: "Bike path"
     distance_km: 5
@@ -66,6 +69,7 @@ routes:
 
   - id: tenth
     name: "10th Avenue"
+    short: "10th Ave"  # used where space is tight
     area: "Cambie to Clark"
     kind: "Bikeway"
     distance_km: 3
@@ -76,6 +80,7 @@ routes:
 
   - id: stanleylionsgate
     name: "Stanley Park & Lions Gate"
+    short: "Stanley Park"  # used where space is tight
     area: "Seawall, Park Drive, bridge to North Van"
     kind: "Path & bridge"
     distance_km: 12
@@ -88,6 +93,7 @@ routes:
 
   - id: spirittrail
     name: "North Shore Spirit Trail"
+    short: "Spirit Trail"  # used where space is tight
     area: "Ambleside to Lower Lonsdale"
     kind: "Greenway & path"
     distance_km: 7
@@ -99,6 +105,7 @@ routes:
 
   - id: marinedrive
     name: "Marine Drive to Horseshoe Bay"
+    short: "Marine Drive"  # used where space is tight
     area: "Park Royal to Horseshoe Bay"
     kind: "Road"
     distance_km: 16
@@ -110,6 +117,7 @@ routes:
 
   - id: ubc
     name: "Point Grey & UBC Loop"
+    short: "UBC Loop"  # used where space is tight
     area: "Point Grey Rd, Spanish Banks, Marine Dr"
     kind: "Road & greenway"
     distance_km: 22

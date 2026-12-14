@@ -74,6 +74,21 @@ def test_changed_since_morning():
     assert model.replace_mode({"replace_morning_post": False}) == "never"
 
 
+def test_routes_agree_and_compact_carousel(tmp_path):
+    from datetime import date
+    from ridecast import slides
+    cfg = yaml.safe_load((ROOT / "routes.yaml").read_text())
+    mon = date(2026, 12, 14)
+    summer = model.forecast_all(cfg, json.loads((ROOT / "sample" / "summer.json").read_text()))
+    winter = model.forecast_all(cfg, json.loads((ROOT / "sample" / "winter.json").read_text()))
+    assert model.routes_agree(summer) and model.contrast_line(summer) is None
+    assert not model.routes_agree(winter)
+    line = model.contrast_line(winter)
+    assert line and "dry by" in line
+    assert len(slides.render_all(cfg, summer, mon, tmp_path / "s")) == 3     # cover, all routes, how it works
+    assert len(slides.render_all(cfg, winter, mon, tmp_path / "w")) == len(cfg["routes"]) + 2
+
+
 def test_week_for_reel():
     from datetime import date
     from ridecast import reel

@@ -7,7 +7,7 @@ Every morning this repo:
 1. pulls the last two days of weather plus today's forecast for 8 popular routes: the busiest Vancouver commuter corridors, the North Shore and the classic road loops (Open-Meteo, free)
 2. estimates how much water is on each route, hour by hour (rain in; sun, wind, dry air and traffic out; shade slows it down)
 3. scores each hour for riding (wetness, rain chance, wind, cold, heat, UV) and finds the best window
-4. renders a 10-slide Instagram carousel (the most Instagram allows) (cover, one slide per route, "how it works")
+4. renders an Instagram carousel: cover, one slide per route and "how it works" (10 slides). When every route tells the same story (most dry summer days, steady rain), it posts 3 slides instead, with one slide for all routes; `python tools/backtest.py` (or the Route backtest workflow) measures how often that happens
 5. posts it to Instagram around 5am
 
 Plus, for people who check Instagram when they wake up and bike to work:

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from .model import RouteForecast, commute, fmt_hour, headline
+from .model import RouteForecast, commute, contrast_line, fmt_hour, headline, routes_agree
 
 ICON = {"Dry": "\U0001F7E2", "Damp": "\U0001F7E1", "Wet": "\U0001F535", "Rain": "\U0001F327️"}
 
@@ -100,10 +100,16 @@ def build(config, forecasts: list[RouteForecast], day: date, afternoon: bool = F
         lines.append(f"Up to {tmax:.0f}°C this afternoon. Ride early and bring water.")
     else:
         drying = [f for f in forecasts if any(h.status == "Dry" for h in f.hours)]
-        if drying and kind in ("drying", "mixed"):
+        if drying and kind in ("drying", "mixed") and not contrast_line(forecasts):
             first = min(drying, key=lambda f: next(h.hour for h in f.hours if h.status == "Dry"))
             hr = next(h.hour for h in first.hours if h.status == "Dry")
             lines.append(f"{first.route['name']} dries first, around {fmt_hour(hr)}.")
+
+    contrast = contrast_line(forecasts)
+    if contrast:
+        lines.append(f"{contrast}.")
+    elif routes_agree(forecasts):
+        lines.append("Same story on every route today.")
 
     lines.append("")
     for fc in forecasts:

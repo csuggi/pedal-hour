@@ -480,3 +480,61 @@ def changed_since_morning(morning: dict, forecasts: list[RouteForecast], config:
     if total and flips / total >= share:
         return True, f"{flips} of {total} route-hours flipped between rideable and wet"
     return False, f"only {flips} of {total} route-hours flipped"
+
+
+# ---------------------------------------------------------------- do the routes differ today?
+
+def _rideable_hours(fc: RouteForecast) -> int:
+    return sum(1 for h in fc.hours if h.daylight and h.status in RIDEABLE)
+
+
+def _dry_from(fc: RouteForecast):
+    """First hour the route is dry, if it starts the day not dry (None otherwise)."""
+    if fc.hours[0].status == "Dry":
+        return None
+    return next((h.hour for h in fc.hours if h.status == "Dry"), None)
+
+
+def routes_agree(forecasts: list[RouteForecast]) -> bool:
+    """True when every route tells the same story, so one slide can stand for all of them.
+
+    Same thresholds as the backtest: routes disagree when, for 2+ hours, some are
+    rideable (dry/damp) while others are wet/raining, or their statuses differ for
+    3+ hours, or the first and last route to dry are 2+ hours apart."""
+    n = len(forecasts[0].hours)
+    split = sum(1 for k in range(n)
+                if len({f.hours[k].status in RIDEABLE for f in forecasts}) > 1)
+    differ = sum(1 for k in range(n) if len({f.hours[k].status for f in forecasts}) > 1)
+    dried = [x for x in (_dry_from(f) for f in forecasts) if x is not None]
+    spread = max(dried) - min(dried) if len(dried) >= 2 else 0
+    return split < 2 and differ < 3 and spread < 2
+
+
+def representative(forecasts: list[RouteForecast]) -> RouteForecast:
+    """The route closest to the middle of the pack, hour by hour."""
+    sev = {s: i for i, s in enumerate(STATUSES)}
+    n = len(forecasts[0].hours)
+    med = []
+    for k in range(n):
+        vals = sorted(sev[f.hours[k].status] for f in forecasts)
+        med.append(vals[len(vals) // 2])
+    return min(forecasts, key=lambda f: sum(abs(sev[h.status] - m) for h, m in zip(f.hours, med)))
+
+
+def contrast_line(forecasts: list[RouteForecast]) -> str | None:
+    """On days the routes differ, name the extremes, e.g.
+    'False Creek Seawall dry by 1pm, Union-Adanac not until 4pm'."""
+    if routes_agree(forecasts):
+        return None
+    short = lambda f: f.route.get("short", f.route["name"])  # noqa: E731
+    dried = [(x, f) for f in forecasts if (x := _dry_from(f)) is not None]
+    never = [f for f in forecasts if f.hours[0].status != "Dry" and _dry_from(f) is None]
+    if len(dried) >= 2 and max(x for x, _ in dried) - min(x for x, _ in dried) >= 2:
+        first = min(dried, key=lambda t: t[0])
+        last = max(dried, key=lambda t: t[0])
+        tail = f"{short(never[0])} stays wet" if never else f"{short(last[1])} not until {fmt_hour(last[0])}"
+        return f"{short(first[1])} dry by {fmt_hour(first[0])}, {tail}"
+    ranked = sorted(forecasts, key=_rideable_hours)
+    if _rideable_hours(ranked[-1]) - _rideable_hours(ranked[0]) >= 2:
+        return f"Driest: {short(ranked[-1])}. Wettest: {short(ranked[0])}"
+    return None

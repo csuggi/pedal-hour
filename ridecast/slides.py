@@ -9,7 +9,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .model import RouteForecast, commute, commute_headline, fmt_hour, headline, score_label
+from .model import (RouteForecast, commute, commute_headline, contrast_line, fmt_hour, headline,
+                    representative, routes_agree, score_label)
 
 W, H = 1080, 1350
 M = 72  # outer margin
@@ -204,6 +205,10 @@ def cover(config, forecasts: list[RouteForecast], day: date, pages: int, afterno
         sub = sub.replace(" on most routes", "")
     elif day.weekday() < 5:  # commuters first: answer "ride in? ride home?"
         main = commute_headline(commute(config, forecasts, day))
+    contrast = contrast_line(forecasts)
+    if contrast:  # routes differ today: name the extremes instead of the average window
+        sub = contrast
+    agree = routes_agree(forecasts)
 
     y = M + 84
     f_head = font("display", 88)
@@ -230,7 +235,7 @@ def cover(config, forecasts: list[RouteForecast], day: date, pages: int, afterno
     hour_ticks(d, forecasts[0], M, y - 12, W - 2 * M)
 
     legend(d, M, card_top + card_h + 24, uncertain=any(h.uncertain for h in forecasts[0].hours))
-    footer(d, config, "Swipe for each route  →", 1, pages)
+    footer(d, config, "Same on every route today  →" if agree else "Swipe for each route  →", 1, pages)
     return im
 
 
@@ -245,7 +250,7 @@ def route_slide(config, fc: RouteForecast, day: date, page: int, pages: int, aft
     f_name = font("display", 76)
     y = draw_lines(d, (M, y), wrap(d, r["name"], f_name, W - 2 * M), f_name, INK, 1.05)
     f_meta = font("medium", 30)
-    meta = f"{r.get('area', '')}  ·  {r.get('kind', '')}  ·  {r.get('distance_km', '?')} km"
+    meta = r.get("meta") or f"{r.get('area', '')}  ·  {r.get('kind', '')}  ·  {r.get('distance_km', '?')} km"
     if text_w(d, meta, f_meta) > W - 2 * M:  # too long: drop the route type
         meta = f"{r.get('area', '')}  ·  {r.get('distance_km', '?')} km"
     d.text((M, y + 6), meta, font=f_meta, fill=MUTED)
@@ -360,17 +365,40 @@ def how_it_works(config, day: date, page: int, pages: int) -> Image.Image:
     return im
 
 
+def all_routes(forecasts: list[RouteForecast]) -> RouteForecast:
+    """A stand-in 'route' for days when every route is the same: the middle route's
+    hours, the day's extremes for wind, and the slowest-drying spot anywhere."""
+    rep = representative(forecasts)
+    lag_label, lag_from = None, {}
+    lagging = [(f, f.point_dry_from.get(f.lagging_point)) for f in forecasts if f.lagging_point]
+    if lagging:
+        f, hr = max(lagging, key=lambda t: 99 if t[1] is None else t[1])
+        lag_label = f"{f.lagging_point} ({f.route.get('short', f.route['name'])})"
+        lag_from = {lag_label: hr}
+    route = {"id": "all", "name": f"All {len(forecasts)} routes",
+             "meta": "Same story on every route we track today"}
+    return RouteForecast(route, rep.hours, rep.best_window, rep.summary, lag_label, lag_from)
+
+
 def render_all(config, forecasts: list[RouteForecast], day: date, out_dir: Path,
                afternoon: bool = False) -> list[Path]:
     """afternoon=True: the 1pm update carousel (fresh forecast from 1pm, replaces the morning post)."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    pages = len(forecasts) + 2
-    if pages > 10:
-        raise ValueError("Instagram carousels allow at most 10 slides; use 8 routes or fewer.")
-    images = [cover(config, forecasts, day, pages, afternoon)]
-    for i, fc in enumerate(forecasts):
-        images.append(route_slide(config, fc, day, i + 2, pages, afternoon))
-    images.append(how_it_works(config, day, pages, pages))
+    if routes_agree(forecasts):
+        # Every route tells the same story (most dry summer days, steady rain): one
+        # slide stands for all of them, instead of 8 near-identical slides.
+        pages = 3
+        images = [cover(config, forecasts, day, pages, afternoon),
+                  route_slide(config, all_routes(forecasts), day, 2, pages, afternoon),
+                  how_it_works(config, day, pages, pages)]
+    else:
+        pages = len(forecasts) + 2
+        if pages > 10:
+            raise ValueError("Instagram carousels allow at most 10 slides; use 8 routes or fewer.")
+        images = [cover(config, forecasts, day, pages, afternoon)]
+        for i, fc in enumerate(forecasts):
+            images.append(route_slide(config, fc, day, i + 2, pages, afternoon))
+        images.append(how_it_works(config, day, pages, pages))
     paths = []
     for i, im in enumerate(images, 1):
         p = out_dir / f"slide_{i:02d}.jpg"
