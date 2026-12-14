@@ -20,7 +20,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from . import model
-from .slides import (BG, CARD, INK, M, MUTED, STATUS_COLORS, draw_lines, font, hatch, text_w, wrap)
+from .slides import (BG, CARD, INK, M, MUTED, STATUS_COLORS, brand_line, draw_lines, font, hatch, paste_logo,
+                     text_w, wrap)
 
 RW, RH = 1080, 1920
 FPS = 30
@@ -68,11 +69,12 @@ def headline(days) -> str:
 def _title(config, days) -> Image.Image:
     im = Image.new("RGB", (RW, RH), BG)
     d = ImageDraw.Draw(im, "RGBA")
-    d.text((M, SAFE_TOP), config["brand"].upper() + "  ·  WEEK AHEAD", font=font("semibold", 34), fill=INK)
+    brand_line(d, M, SAFE_TOP, config["brand"].upper() + "  ·  WEEK AHEAD", font("semibold", 34))
+    paste_logo(im, M, SAFE_TOP + 200, 190)
     a, b = days[0][0], days[-1][0]
     rng = f"{a.strftime('%b')} {a.day} to {b.strftime('%b') + ' ' if b.month != a.month else ''}{b.day}"
     f = font("display", 124)
-    y = draw_lines(d, (M, SAFE_TOP + 420), ["Your week", "on the bike"], f, INK, 1.02)
+    y = draw_lines(d, (M, SAFE_TOP + 440), ["Your week", "on the bike"], f, INK, 1.02)
     d.text((M, y + 30), rng + "  ·  Vancouver & North Shore", font=font("medium", 40), fill=MUTED)
     return im
 
@@ -80,7 +82,7 @@ def _title(config, days) -> Image.Image:
 def _grid_base(config, days) -> tuple[Image.Image, list[int], int]:
     im = Image.new("RGB", (RW, RH), BG)
     d = ImageDraw.Draw(im, "RGBA")
-    d.text((M, SAFE_TOP - 40), config["brand"].upper() + "  ·  WEEK AHEAD", font=font("semibold", 34), fill=INK)
+    brand_line(d, M, SAFE_TOP - 40, config["brand"].upper() + "  ·  WEEK AHEAD", font("semibold", 34))
     f_h = font("display", 84)
     y = draw_lines(d, (M, SAFE_TOP + 20), wrap(d, headline(days), f_h, RW - 2 * M), f_h, INK, 1.04)
     y += 30
@@ -129,8 +131,9 @@ def _row(d_: date, wins, k: int, row_h: int) -> Image.Image:
 def _end(config) -> Image.Image:
     im = Image.new("RGB", (RW, RH), INK)
     d = ImageDraw.Draw(im, "RGBA")
+    paste_logo(im, M, SAFE_TOP + 160, 190)
     f = font("display", 104)
-    y = draw_lines(d, (M, SAFE_TOP + 380), ["Ride in", "or not?"], f, BG, 1.02)
+    y = draw_lines(d, (M, SAFE_TOP + 400), ["Ride in", "or not?"], f, BG, 1.02)
     f2 = font("medium", 44)
     y = draw_lines(d, (M, y + 40), wrap(d, "Every weekday at 6:37am: your ride in and ride home, route by route.",
                                          f2, RW - 2 * M), f2, (210, 214, 220), 1.3)

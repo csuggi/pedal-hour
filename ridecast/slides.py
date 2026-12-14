@@ -48,6 +48,34 @@ def font(weight: str, size: int) -> ImageFont.FreeTypeFont:
                             "or put the Inter .otf files in a fonts/ folder")
 
 
+LOGO_PATH = Path(__file__).resolve().parents[1] / "assets" / "logo.png"
+_logo_cache: dict = {}
+
+
+def logo(size: int) -> Image.Image | None:
+    """The round Pedal Hour logo at `size` px (None if the asset is missing)."""
+    if size not in _logo_cache:
+        _logo_cache[size] = (Image.open(LOGO_PATH).convert("RGBA").resize((size, size), Image.LANCZOS)
+                             if LOGO_PATH.exists() else None)
+    return _logo_cache[size]
+
+
+def paste_logo(im: Image.Image, x: int, y: int, size: int) -> None:
+    lg = logo(size)
+    if lg:
+        im.paste(lg, (int(x), int(y)), lg)
+
+
+def brand_line(d, x, y, text: str, f, fill=INK) -> None:
+    """Logo, then the brand line, vertically centred on the text."""
+    size = int(f.size * 1.6)
+    lg = logo(size)
+    if lg:
+        paste_logo(d._image, x, y + f.size * 0.62 - size / 2, size)
+        x += size + int(f.size * 0.45)
+    d.text((x, y), text, font=f, fill=fill)
+
+
 def text_w(d: ImageDraw.ImageDraw, s: str, f) -> int:
     return int(d.textlength(s, font=f))
 
@@ -81,7 +109,7 @@ def new_slide():
 
 def header(d, config, day: date, right: str | None = None, tag: str | None = None):
     f = font("semibold", 28)
-    d.text((M, M), config["brand"].upper() + (f"  ·  {tag}" if tag else ""), font=f, fill=INK, spacing=4)
+    brand_line(d, M, M, config["brand"].upper() + (f"  ·  {tag}" if tag else ""), f)
     ds = day.strftime("%A, %B ") + str(day.day)
     fr = font("medium", 28)
     d.text((W - M - text_w(d, right or ds, fr), M), right or ds, font=fr, fill=MUTED)
@@ -366,7 +394,7 @@ def story(config, forecasts: list[RouteForecast], day: date) -> Image.Image:
     y = SAFE_TOP
     f_tag = font("semibold", 30)
     tag = f"{config['brand'].upper()}  ·  {'RIDE HOME UPDATE' if day.weekday() < 5 else 'AFTERNOON UPDATE'}"
-    d.text((M, y), tag, font=f_tag, fill=INK)
+    brand_line(d, M, y, tag, f_tag)
     f_time = font("medium", 30)
     d.text((M, y + 44), f"{day.strftime('%A')}, fresh forecast at {fmt_hour(start)}", font=f_time, fill=MUTED)
     y += 120
@@ -423,7 +451,7 @@ def commute_story(config, forecasts: list[RouteForecast], day: date) -> Image.Im
     y = SAFE_TOP
     f_tag = font("semibold", 30)
     tag = f"{config['brand'].upper()}  ·  {'WEEKEND RIDE' if weekend else 'YOUR COMMUTE'}"
-    d.text((M, y), tag, font=f_tag, fill=INK)
+    brand_line(d, M, y, tag, f_tag)
     f_time = font("medium", 30)
     d.text((M, y + 44), day.strftime("%A, %B ") + str(day.day), font=f_time, fill=MUTED)
     y += 116
