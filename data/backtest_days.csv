@@ -1,0 +1,181 @@
+date,weekday,kind,hours,status_differ_hours,rideable_split_hours,max_score_spread,routes_drying,routes_started_wet,dry_from_spread_h,distinct_best_windows,am_window_split,pm_window_split,outliers
+2026-06-17,Wed,all dry,14,0,0,6,0,0,0,1,0,0,{}
+2026-06-18,Thu,all dry,14,0,0,8,0,0,0,1,0,0,{}
+2026-06-19,Fri,all dry,14,0,0,23,0,0,0,1,0,0,{}
+2026-06-20,Sat,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-06-21,Sun,all dry,14,0,0,6,0,0,0,1,0,0,{}
+2026-06-22,Mon,all dry,14,0,0,8,0,0,0,1,0,0,{}
+2026-06-23,Tue,all dry,14,0,0,16,0,0,0,1,0,0,{}
+2026-06-24,Wed,all dry,14,0,0,11,0,0,0,1,0,0,{}
+2026-06-25,Thu,mixed,14,2,2,65,0,0,0,2,0,0,"{""ubc"": 2}"
+2026-06-26,Fri,mixed,14,4,3,68,0,0,0,3,0,0,"{""unionadanac"": 4, ""spirittrail"": 3}"
+2026-06-27,Sat,all dry,14,0,0,2,0,0,0,1,0,0,{}
+2026-06-28,Sun,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-06-29,Mon,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-06-30,Tue,all dry,14,0,0,4,0,0,0,1,0,0,{}
+2026-07-01,Wed,all dry,14,0,0,6,0,0,0,1,0,0,{}
+2026-07-02,Thu,mixed,14,1,1,66,0,0,0,2,0,0,"{""ubc"": 1}"
+2026-07-03,Fri,mixed,14,4,3,47,8,8,3,4,0,0,"{""marinedrive"": 2, ""ubc"": 4, ""stanleylionsgate"": 1}"
+2026-07-04,Sat,all dry,14,0,0,7,0,0,0,1,0,0,{}
+2026-07-05,Sun,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-07-06,Mon,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-07-07,Tue,all dry,14,0,0,2,0,0,0,1,0,0,{}
+2026-07-08,Wed,all dry,14,0,0,6,0,0,0,1,0,0,{}
+2026-07-09,Thu,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-07-10,Fri,all dry,14,0,0,2,0,0,0,1,0,0,{}
+2026-07-11,Sat,all dry,14,0,0,3,0,0,0,1,0,0,{}
+2026-07-12,Sun,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-07-13,Mon,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-07-14,Tue,all dry,14,0,0,6,0,0,0,1,0,0,{}
+2026-07-15,Wed,all dry,14,0,0,6,0,0,0,1,0,0,{}
+2026-07-16,Thu,mixed,14,4,4,66,0,0,0,2,0,1,"{""unionadanac"": 2, ""stanleylionsgate"": 2, ""spirittrail"": 2, ""marinedrive"": 2, ""burrard"": 2, ""tenth"": 1, ""ubc"": 2}"
+2026-07-17,Fri,mixed,14,4,3,40,8,8,2,3,0,0,"{""unionadanac"": 1, ""stanleylionsgate"": 1, ""spirittrail"": 1, ""marinedrive"": 4, ""tenth"": 1}"
+2026-07-18,Sat,all dry,14,0,0,7,0,0,0,1,0,0,{}
+2026-07-19,Sun,all dry,14,0,0,6,0,0,0,1,0,0,{}
+2026-07-20,Mon,all dry,14,0,0,2,0,0,0,1,0,0,{}
+2026-07-21,Tue,all dry,14,0,0,14,0,0,0,1,0,0,{}
+2026-07-22,Wed,all dry,14,0,0,14,0,0,0,1,0,0,{}
+2026-07-23,Thu,all dry,14,0,0,16,0,0,0,1,0,0,{}
+2026-07-24,Fri,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-07-25,Sat,all dry,14,0,0,9,0,0,0,1,0,0,{}
+2026-07-26,Sun,mixed,14,7,2,65,0,2,0,2,0,0,"{""unionadanac"": 2, ""marinedrive"": 4, ""burrard"": 2, ""falsecreek"": 1, ""tenth"": 1, ""stanleylionsgate"": 2, ""spirittrail"": 2, ""ubc"": 1}"
+2026-07-27,Mon,mixed,14,3,1,41,4,4,1,2,1,0,"{""unionadanac"": 3, ""tenth"": 3, ""stanleylionsgate"": 2, ""spirittrail"": 3}"
+2026-07-28,Tue,mixed,14,8,5,43,1,1,0,4,1,0,"{""unionadanac"": 5, ""stanleylionsgate"": 4, ""spirittrail"": 3, ""marinedrive"": 3, ""ubc"": 1}"
+2026-07-29,Wed,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-07-30,Thu,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-07-31,Fri,all dry,14,0,0,2,0,0,0,1,0,0,{}
+2026-08-01,Sat,mixed,14,8,7,70,7,7,3,4,1,1,"{""unionadanac"": 6, ""marinedrive"": 3, ""stanleylionsgate"": 3, ""spirittrail"": 2, ""falsecreek"": 1, ""tenth"": 1}"
+2026-08-02,Sun,mixed,14,4,4,65,0,0,0,3,1,1,"{""marinedrive"": 4, ""ubc"": 4, ""burrard"": 1, ""stanleylionsgate"": 1, ""spirittrail"": 1}"
+2026-08-03,Mon,all dry,14,0,0,7,0,0,0,1,0,0,{}
+2026-08-04,Tue,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-05,Wed,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-06,Thu,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-07,Fri,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-08,Sat,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-09,Sun,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-10,Mon,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-11,Tue,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-12,Wed,all dry,14,0,0,6,0,0,0,1,0,0,{}
+2026-08-13,Thu,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-14,Fri,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-08-15,Sat,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-08-16,Sun,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-17,Mon,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-18,Tue,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-19,Wed,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-20,Thu,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-21,Fri,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-22,Sat,all dry,14,0,0,24,0,0,0,1,0,0,{}
+2026-08-23,Sun,mixed,14,7,3,41,6,8,3,3,0,0,"{""ubc"": 6, ""stanleylionsgate"": 5, ""spirittrail"": 5, ""marinedrive"": 2, ""unionadanac"": 1}"
+2026-08-24,Mon,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-25,Tue,all dry,14,0,0,4,0,0,0,1,0,0,{}
+2026-08-26,Wed,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-08-27,Thu,all dry,14,0,0,5,0,0,0,1,0,0,{}
+2026-08-28,Fri,all dry,14,0,0,2,0,0,0,1,0,0,{}
+2026-08-29,Sat,all dry,14,0,0,5,0,0,0,2,0,0,{}
+2026-08-30,Sun,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-08-31,Mon,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-01,Tue,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-09-02,Wed,mixed,14,3,2,42,0,0,0,1,0,0,"{""ubc"": 2, ""unionadanac"": 1, ""marinedrive"": 2}"
+2026-09-03,Thu,mixed,14,2,0,19,2,2,0,1,0,0,"{""unionadanac"": 2, ""ubc"": 2}"
+2026-09-04,Fri,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-09-05,Sat,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-09-06,Sun,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-07,Mon,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-09-08,Tue,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-09,Wed,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-10,Thu,all dry,14,0,0,23,0,0,0,1,0,0,{}
+2026-09-11,Fri,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-12,Sat,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-09-13,Sun,all dry,14,0,0,5,0,0,0,1,0,0,{}
+2026-09-14,Mon,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-09-15,Tue,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-09-16,Wed,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-17,Thu,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-18,Fri,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-19,Sat,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-20,Sun,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-21,Mon,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-22,Tue,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-23,Wed,mixed,14,6,4,41,8,8,3,2,0,0,"{""ubc"": 2, ""marinedrive"": 4, ""unionadanac"": 1, ""tenth"": 1, ""spirittrail"": 1}"
+2026-09-24,Thu,mixed,14,2,1,68,0,0,0,2,0,0,"{""marinedrive"": 1, ""unionadanac"": 1, ""stanleylionsgate"": 1, ""spirittrail"": 1}"
+2026-09-25,Fri,all wet,14,6,0,27,0,8,0,1,0,0,"{""ubc"": 2, ""unionadanac"": 3, ""marinedrive"": 1}"
+2026-09-26,Sat,mixed,14,5,4,40,8,8,3,1,1,0,"{""marinedrive"": 3, ""unionadanac"": 3, ""tenth"": 1, ""spirittrail"": 2}"
+2026-09-27,Sun,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-09-28,Mon,mixed,14,0,0,7,0,0,0,1,0,0,{}
+2026-09-29,Tue,mixed,14,5,2,40,8,8,4,1,0,1,"{""marinedrive"": 1, ""unionadanac"": 4, ""tenth"": 1, ""stanleylionsgate"": 4, ""spirittrail"": 3, ""ubc"": 1}"
+2026-09-30,Wed,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-10-01,Thu,mixed,14,7,2,41,0,0,0,1,0,1,"{""marinedrive"": 1, ""unionadanac"": 1, ""spirittrail"": 2, ""ubc"": 2, ""falsecreek"": 4, ""tenth"": 5, ""stanleylionsgate"": 3}"
+2026-10-02,Fri,mixed,14,7,6,42,3,3,2,4,1,0,"{""stanleylionsgate"": 5, ""spirittrail"": 6, ""marinedrive"": 7}"
+2026-10-03,Sat,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-10-04,Sun,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-10-05,Mon,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-10-06,Tue,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-10-07,Wed,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-10-08,Thu,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-10-09,Fri,mixed,14,2,1,44,8,8,1,2,0,0,"{""falsecreek"": 1, ""marinedrive"": 1, ""unionadanac"": 1, ""tenth"": 1, ""spirittrail"": 1}"
+2026-10-10,Sat,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-10-11,Sun,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-10-12,Mon,all dry,14,0,0,6,0,0,0,1,0,0,{}
+2026-10-13,Tue,mixed,14,3,2,66,0,0,0,2,1,0,"{""marinedrive"": 3}"
+2026-10-14,Wed,mixed,14,4,1,22,8,8,3,1,0,0,"{""unionadanac"": 3, ""stanleylionsgate"": 4, ""spirittrail"": 2, ""ubc"": 2}"
+2026-10-15,Thu,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-10-16,Fri,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-10-17,Sat,mixed,14,2,1,40,8,8,2,4,0,0,"{""unionadanac"": 1, ""tenth"": 1, ""stanleylionsgate"": 2, ""spirittrail"": 1}"
+2026-10-18,Sun,all dry,14,0,0,4,0,0,0,1,0,0,{}
+2026-10-19,Mon,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-10-20,Tue,all dry,14,0,0,3,0,0,0,1,0,0,{}
+2026-10-21,Wed,all dry,14,0,0,3,0,0,0,1,0,0,{}
+2026-10-22,Thu,mixed,14,11,9,66,2,2,3,3,1,0,"{""marinedrive"": 11, ""ubc"": 8, ""stanleylionsgate"": 5, ""spirittrail"": 5}"
+2026-10-23,Fri,all dry,14,0,0,0,0,0,0,1,0,0,{}
+2026-10-24,Sat,mixed,14,3,1,67,0,5,0,2,0,0,"{""unionadanac"": 2, ""stanleylionsgate"": 1, ""spirittrail"": 1, ""ubc"": 1}"
+2026-10-25,Sun,mixed,14,9,7,41,1,8,0,2,0,0,"{""marinedrive"": 9, ""stanleylionsgate"": 1, ""ubc"": 1}"
+2026-10-26,Mon,mixed,14,6,4,40,5,5,4,4,1,0,"{""unionadanac"": 6, ""falsecreek"": 4, ""tenth"": 5, ""stanleylionsgate"": 3, ""spirittrail"": 2}"
+2026-10-27,Tue,mixed,14,2,1,65,0,0,0,2,0,0,"{""ubc"": 1, ""marinedrive"": 1}"
+2026-10-28,Wed,mixed,14,5,5,41,1,8,0,3,0,1,"{""marinedrive"": 5, ""burrard"": 4, ""falsecreek"": 4, ""ubc"": 1}"
+2026-10-29,Thu,mixed,14,6,2,65,1,1,0,2,0,0,"{""unionadanac"": 3, ""ubc"": 3}"
+2026-10-30,Fri,mixed,14,9,9,67,3,8,3,6,0,1,"{""marinedrive"": 3, ""burrard"": 6, ""falsecreek"": 7, ""unionadanac"": 3, ""spirittrail"": 2, ""tenth"": 6, ""stanleylionsgate"": 1, ""ubc"": 6}"
+2026-10-31,Sat,mixed,14,6,5,41,3,3,2,3,1,0,"{""unionadanac"": 6, ""stanleylionsgate"": 4, ""spirittrail"": 5}"
+2026-11-01,Sun,all dry,14,0,0,12,0,0,0,1,0,0,{}
+2026-11-02,Mon,all dry,14,0,0,9,0,0,0,1,0,0,{}
+2026-11-03,Tue,all dry,14,0,0,1,0,0,0,1,0,0,{}
+2026-11-04,Wed,mixed,14,0,0,11,0,0,0,1,0,0,{}
+2026-11-05,Thu,mixed,14,8,8,42,3,8,5,5,0,1,"{""marinedrive"": 7, ""burrard"": 3, ""falsecreek"": 3, ""ubc"": 2, ""unionadanac"": 4, ""stanleylionsgate"": 3, ""spirittrail"": 3, ""tenth"": 1}"
+2026-11-06,Fri,all wet,14,3,0,34,0,8,0,1,0,0,"{""stanleylionsgate"": 2, ""spirittrail"": 2, ""marinedrive"": 2, ""ubc"": 1}"
+2026-11-07,Sat,mixed,14,10,8,87,8,8,7,6,1,1,"{""marinedrive"": 4, ""burrard"": 1, ""falsecreek"": 2, ""ubc"": 3, ""unionadanac"": 6, ""tenth"": 3, ""stanleylionsgate"": 3, ""spirittrail"": 5}"
+2026-11-08,Sun,mixed,14,11,6,43,7,8,5,6,0,1,"{""ubc"": 2, ""falsecreek"": 3, ""marinedrive"": 2, ""stanleylionsgate"": 2, ""unionadanac"": 7, ""spirittrail"": 4}"
+2026-11-09,Mon,mixed,14,1,1,65,0,0,0,2,0,0,"{""stanleylionsgate"": 1, ""spirittrail"": 1, ""marinedrive"": 1, ""ubc"": 1}"
+2026-11-10,Tue,all wet,14,1,0,37,0,8,0,1,0,0,"{""marinedrive"": 1, ""ubc"": 1}"
+2026-11-11,Wed,mixed,14,10,8,83,7,8,4,5,0,1,"{""stanleylionsgate"": 2, ""spirittrail"": 3, ""marinedrive"": 4, ""unionadanac"": 7, ""falsecreek"": 1, ""tenth"": 3, ""ubc"": 4, ""burrard"": 3}"
+2026-11-12,Thu,mixed,14,11,8,40,7,8,7,5,0,1,"{""ubc"": 8, ""marinedrive"": 4, ""unionadanac"": 2, ""tenth"": 5, ""burrard"": 1, ""falsecreek"": 1}"
+2026-11-13,Fri,mixed,14,7,4,69,0,0,0,5,0,0,"{""ubc"": 2, ""unionadanac"": 5, ""tenth"": 2, ""marinedrive"": 3, ""stanleylionsgate"": 2, ""spirittrail"": 2}"
+2026-11-14,Sat,mixed,14,7,5,43,4,4,5,3,1,0,"{""unionadanac"": 7, ""stanleylionsgate"": 2, ""spirittrail"": 5, ""ubc"": 3}"
+2026-11-15,Sun,mixed,14,11,10,41,1,8,0,4,0,1,"{""unionadanac"": 2, ""marinedrive"": 10, ""stanleylionsgate"": 3, ""falsecreek"": 2, ""burrard"": 1, ""tenth"": 1, ""spirittrail"": 1}"
+2026-11-16,Mon,mixed,14,11,8,40,7,7,6,5,1,0,"{""marinedrive"": 8, ""spirittrail"": 4, ""unionadanac"": 5, ""tenth"": 3, ""ubc"": 1}"
+2026-11-17,Tue,all dry,14,0,0,4,0,0,0,1,0,0,{}
+2026-11-18,Wed,all dry,14,0,0,16,0,0,0,1,0,0,{}
+2026-11-19,Thu,all dry,14,0,0,7,0,0,0,1,0,0,{}
+2026-11-20,Fri,all dry,14,0,0,7,0,0,0,1,0,0,{}
+2026-11-21,Sat,all dry,14,0,0,6,0,0,0,1,0,0,{}
+2026-11-22,Sun,mixed,14,8,3,40,6,8,4,3,0,1,"{""marinedrive"": 3, ""unionadanac"": 6, ""spirittrail"": 6, ""tenth"": 1, ""stanleylionsgate"": 2}"
+2026-11-23,Mon,mixed,14,5,4,40,8,8,4,4,0,0,"{""marinedrive"": 3, ""unionadanac"": 3, ""tenth"": 2}"
+2026-11-24,Tue,mixed,14,10,6,83,6,8,3,4,0,1,"{""marinedrive"": 3, ""unionadanac"": 6, ""spirittrail"": 4, ""ubc"": 6, ""falsecreek"": 1, ""stanleylionsgate"": 3, ""burrard"": 2, ""tenth"": 3}"
+2026-11-25,Wed,all wet,14,5,0,39,0,8,0,1,0,0,"{""ubc"": 3, ""unionadanac"": 3, ""stanleylionsgate"": 2, ""spirittrail"": 2, ""marinedrive"": 4}"
+2026-11-26,Thu,mixed,14,4,2,40,0,8,0,1,0,0,"{""ubc"": 2, ""falsecreek"": 2, ""burrard"": 1}"
+2026-11-27,Fri,mixed,14,14,14,50,0,7,0,3,1,1,"{""ubc"": 14, ""burrard"": 2, ""falsecreek"": 2}"
+2026-11-28,Sat,mixed,14,14,9,40,5,7,7,1,1,1,"{""ubc"": 7, ""burrard"": 2, ""falsecreek"": 1, ""marinedrive"": 1, ""unionadanac"": 6, ""tenth"": 2, ""stanleylionsgate"": 7, ""spirittrail"": 7}"
+2026-11-29,Sun,mixed,14,6,6,65,0,0,0,2,0,1,"{""unionadanac"": 6}"
+2026-11-30,Mon,all wet,14,5,0,26,0,8,0,1,0,0,"{""marinedrive"": 3, ""ubc"": 2}"
+2026-12-01,Tue,all wet,14,2,0,27,0,8,0,1,0,0,"{""marinedrive"": 2, ""ubc"": 2, ""stanleylionsgate"": 1, ""spirittrail"": 1}"
+2026-12-02,Wed,mixed,14,9,9,41,4,8,4,4,0,1,"{""marinedrive"": 5, ""burrard"": 1, ""falsecreek"": 1, ""stanleylionsgate"": 2, ""unionadanac"": 5, ""spirittrail"": 5, ""tenth"": 4, ""ubc"": 4}"
+2026-12-03,Thu,all wet,14,0,0,4,0,8,0,1,0,0,{}
+2026-12-04,Fri,mixed,14,8,8,22,0,8,0,1,0,1,"{""marinedrive"": 8, ""falsecreek"": 1, ""stanleylionsgate"": 1}"
+2026-12-05,Sat,mixed,14,8,5,41,5,5,5,2,1,0,"{""unionadanac"": 8, ""falsecreek"": 3, ""stanleylionsgate"": 3, ""marinedrive"": 3, ""tenth"": 3, ""spirittrail"": 3, ""ubc"": 3}"
+2026-12-06,Sun,mixed,14,3,2,67,0,0,0,1,0,0,"{""ubc"": 2, ""burrard"": 1, ""falsecreek"": 1, ""tenth"": 1, ""unionadanac"": 1, ""stanleylionsgate"": 1, ""spirittrail"": 1, ""marinedrive"": 1}"
+2026-12-07,Mon,all wet,14,0,0,8,0,8,0,1,0,0,{}
+2026-12-08,Tue,mixed,14,5,3,40,2,8,0,2,0,0,"{""stanleylionsgate"": 2, ""spirittrail"": 1, ""marinedrive"": 2, ""ubc"": 5, ""burrard"": 3, ""falsecreek"": 3}"
+2026-12-09,Wed,all wet,14,2,0,31,0,8,0,1,0,0,"{""marinedrive"": 2, ""stanleylionsgate"": 1, ""spirittrail"": 1, ""ubc"": 1}"
+2026-12-10,Thu,all wet,14,2,0,36,0,8,0,1,0,0,"{""unionadanac"": 1, ""marinedrive"": 1, ""burrard"": 1, ""falsecreek"": 1, ""tenth"": 1}"
+2026-12-11,Fri,mixed,14,7,7,45,6,8,3,3,0,1,"{""burrard"": 1, ""falsecreek"": 1, ""marinedrive"": 1, ""ubc"": 1, ""unionadanac"": 6, ""tenth"": 1, ""stanleylionsgate"": 2, ""spirittrail"": 6}"
+2026-12-12,Sat,mixed,14,5,1,67,1,1,0,1,0,0,"{""unionadanac"": 4, ""burrard"": 1, ""falsecreek"": 1, ""tenth"": 1}"
+2026-12-13,Sun,all wet,14,1,0,26,0,8,0,1,0,0,"{""marinedrive"": 1, ""ubc"": 1}"
