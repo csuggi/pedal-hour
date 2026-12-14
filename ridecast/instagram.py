@@ -1,4 +1,9 @@
-"""Publish a carousel with the Instagram API (Instagram Login flavour).
+"""Publish a carousel or a Story with the Instagram API.
+
+Works with both token types Meta issues:
+  - Facebook-style tokens (start with "EAA"; the Unified login / system-user token,
+    which never expires) go to graph.facebook.com
+  - Instagram Login tokens (start with "IG") go to graph.instagram.com
 
 Flow (Meta's content publishing API):
   1. one container per image:   POST /{ig_user_id}/media  image_url=..., is_carousel_item=true
@@ -14,7 +19,11 @@ import time
 import requests
 
 GRAPH_VERSION = os.environ.get("IG_GRAPH_VERSION", "v25.0")
-BASE = f"https://graph.instagram.com/{GRAPH_VERSION}"
+
+
+def base_url(token: str) -> str:
+    host = "graph.instagram.com" if token.startswith("IG") else "graph.facebook.com"
+    return f"https://{host}/{GRAPH_VERSION}"
 
 
 class InstagramError(RuntimeError):
@@ -33,11 +42,11 @@ def _check(r: requests.Response) -> dict:
 
 
 def _post(path: str, token: str, **params) -> dict:
-    return _check(requests.post(f"{BASE}/{path}", data={**params, "access_token": token}, timeout=60))
+    return _check(requests.post(f"{base_url(token)}/{path}", data={**params, "access_token": token}, timeout=60))
 
 
 def _get(path: str, token: str, **params) -> dict:
-    return _check(requests.get(f"{BASE}/{path}", params={**params, "access_token": token}, timeout=60))
+    return _check(requests.get(f"{base_url(token)}/{path}", params={**params, "access_token": token}, timeout=60))
 
 
 def _wait_ready(container_id: str, token: str, timeout_s: int = 600) -> None:
@@ -87,9 +96,8 @@ def publish_carousel(image_urls: list[str], caption: str, ig_user_id: str, token
     return published["id"]
 
 
-def refresh_token(token: str) -> tuple[str, int]:
-    """Long-lived tokens last 60 days; refreshing (allowed once the token is 24h old) resets that."""
-    r = requests.get("https://graph.instagram.com/refresh_access_token",
-                     params={"grant_type": "ig_refresh_token", "access_token": token}, timeout=30)
-    data = _check(r)
-    return data["access_token"], int(data.get("expires_in", 0))
+def publish_story(image_url: str, ig_user_id: str, token: str) -> str:
+    c = _post(f"{ig_user_id}/media", token, image_url=image_url, media_type="STORIES")
+    _wait_ready(c["id"], token)
+    published = _post(f"{ig_user_id}/media_publish", token, creation_id=c["id"])
+    return published["id"]

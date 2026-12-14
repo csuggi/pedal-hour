@@ -1,25 +1,101 @@
-"""Instagram caption for the daily post (max 2,200 characters, 30 hashtags)."""
+"""Instagram caption for the daily post.
+
+Instagram allows at most 5 hashtags. The first line shows before "more", so it
+carries the verdict with some personality; it rotates by date so the account
+doesn't repeat itself word for word. Route names stay in the text because
+Instagram search matches caption keywords.
+"""
 from __future__ import annotations
 
 from datetime import date
 
-from .model import RouteForecast, headline
+from .model import RouteForecast, fmt_hour, headline
 
 ICON = {"Dry": "\U0001F7E2", "Damp": "\U0001F7E1", "Wet": "\U0001F535", "Rain": "\U0001F327️"}
 
-HASHTAGS = (
-    "#pedalhour #vancouver #vancouvercycling #bikevancouver #cyclingvancouver #yvr "
-    "#roadcycling #bikecommute #northshore #vancouverweather #cycling"
-)
+HASHTAGS = "#vancouvercycling #bikevancouver #vancouver #northshore #pedalhour"  # max 5
+
+HOOKS = {
+    "dry": [
+        "Dry roads everywhere. No excuses today.",
+        "Bone-dry pavement on every route we track. Go ride.",
+        "Fenders can take the day off.",
+        "Dry all day across Vancouver and the North Shore.",
+    ],
+    "drying": [
+        "Roads drying by {t}. Plan the long lunch.",
+        "Wet start, dry finish. Things open up around {t}.",
+        "Give it until {t} and the roads come good.",
+        "Patience pays: dry pavement from about {t}.",
+    ],
+    "dry_then_rain": [
+        "Dry until {t}. Ride early.",
+        "Get out before {t}. Rain likely moves in after.",
+        "The morning is the window. Rain likely around {t}.",
+        "Dry now, wet later. Front-load your ride.",
+    ],
+    "wet": [
+        "Wet day. Fenders on.",
+        "Full rain-gear kind of day.",
+        "Roads stay wet all day. Slow commute, dry socks.",
+        "Splash day. Budget extra time.",
+    ],
+    "mixed": [
+        "Mixed bag on the roads today. Find your route.",
+        "Route-by-route kind of day. Swipe to find yours.",
+        "Some routes dry, some don't. Pick wisely.",
+    ],
+}
+
+CALLS = [
+    "Riding with someone today? Send them this.",
+    "Save this for your ride home.",
+    "Rode one of these? Tell us how wet it actually was.",
+]
+
+
+def _day_type(main: str) -> tuple[str, str | None]:
+    """Map the cover headline to a hook family and the time it mentions."""
+    t = None
+    for word in main.replace(".", " ").replace(",", " ").split():
+        if word.endswith(("am", "pm")) or word in ("noon", "midnight"):
+            t = word
+    if main.startswith("Dry roads"):
+        return "dry", t
+    if main.startswith("Roads drying"):
+        return "drying", t
+    if main.startswith("Dry until"):
+        return "dry_then_rain", t
+    if main.startswith("Wet"):
+        return "wet", t
+    return "mixed", t
 
 
 def build(config, forecasts: list[RouteForecast], day: date) -> str:
     main, sub = headline(forecasts)
-    lines = [
-        f"{main}. {sub}.",
-        f"{day.strftime('%A, %B')} {day.day}",
-        "",
-    ]
+    kind, t = _day_type(main)
+    n = day.toordinal()
+    hooks = HOOKS[kind]
+    hook = hooks[n % len(hooks)].format(t=t or "midday")
+
+    lines = [hook, f"{sub}."]
+
+    # One standout detail: weather extremes first, else the earliest-drying route.
+    gust = max(f.gust_max for f in forecasts)
+    tmax = max(f.temp_range[1] for f in forecasts)
+    if gust >= 45:
+        windiest = max(forecasts, key=lambda f: f.gust_max)
+        lines.append(f"Gusts to {gust:.0f} km/h around {windiest.route['name']}. Hold the bars on the bridges.")
+    elif tmax >= 28:
+        lines.append(f"Up to {tmax:.0f}°C this afternoon. Ride early and bring water.")
+    else:
+        drying = [f for f in forecasts if any(h.status == "Dry" for h in f.hours)]
+        if drying and kind in ("drying", "mixed"):
+            first = min(drying, key=lambda f: next(h.hour for h in f.hours if h.status == "Dry"))
+            hr = next(h.hour for h in first.hours if h.status == "Dry")
+            lines.append(f"{first.route['name']} dries first, around {fmt_hour(hr)}.")
+
+    lines.append("")
     for fc in forecasts:
         # icon = what most of the daylight hours look like
         day_hours = [h for h in fc.hours if h.daylight] or fc.hours
@@ -30,12 +106,10 @@ def build(config, forecasts: list[RouteForecast], day: date) -> str:
         lines.append(f"{icon} {fc.route['name']}: {fc.summary}")
     lines += [
         "",
-        "Swipe for hour-by-hour surface, wind and the best window on each route.",
-        "Rode one today? Comment with how the road actually was. It helps tune the model.",
+        CALLS[n % len(CALLS)],
         "",
-        "Estimate from rain, sun, wind and shade, not a guarantee. Weather data: Open-Meteo.com",
+        "Model estimate from rain, sun, wind and shade, not a guarantee. Weather data: Open-Meteo.com",
         "",
         HASHTAGS,
     ]
-    text = "\n".join(lines)
-    return text[:2200]
+    return "\n".join(lines)[:2200]

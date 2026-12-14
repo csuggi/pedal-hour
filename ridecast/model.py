@@ -132,6 +132,7 @@ class HourForecast:
     uv: float
     daylight: bool
     score: int
+    uncertain: bool = False  # far enough ahead that the forecast is shakier
 
 
 @dataclass
@@ -196,7 +197,7 @@ def _best_window(hours: list[HourForecast], min_score: int = 60):
     return best
 
 
-def _summary(hours: list[HourForecast]) -> str:
+def _summary(hours: list[HourForecast], uncertain_from: int = 99) -> str:
     # Merge Wet+Rain differently: describe Rain explicitly
     segs = []
     for h in hours:
@@ -232,15 +233,17 @@ def _summary(hours: list[HourForecast]) -> str:
     parts = []
     for k, (st, a, b) in enumerate(segs):
         w = words[st]
+        hedge = k > 0 and a >= uncertain_from  # a change forecast far ahead: hedge it
         if k == len(segs) - 1:
-            parts.append(f"{w} after")
+            parts.append(f"{w} likely after" if hedge else f"{w} after")
         else:
-            parts.append(f"{w} until {fmt_hour(b)}")
+            parts.append(f"likely {w} until {fmt_hour(b)}" if hedge else f"{w} until {fmt_hour(b)}")
     parts[0] = parts[0].capitalize()
     return ", ".join(parts)
 
 
-def forecast_route(route: dict, weather: dict, day_start: int, day_end: int) -> RouteForecast:
+def forecast_route(route: dict, weather: dict, day_start: int, day_end: int,
+                   uncertain_from: int = 99) -> RouteForecast:
     point_water = {}
     point_series = {}
     for i, p in enumerate(route["points"]):
@@ -276,7 +279,7 @@ def forecast_route(route: dict, weather: dict, day_start: int, day_end: int) -> 
         daylight = sunrise.replace(minute=0) <= t < sunset
         st = status_for(water, rain)
         hours.append(HourForecast(hr, st, water, rain, prob, temp, wind, gust, wdir, uv, daylight,
-                                  ride_score(st, prob, temp, wind, gust, uv)))
+                                  ride_score(st, prob, temp, wind, gust, uv), hr >= uncertain_from))
 
     # Which point dries last? (useful note on the slide)
     dry_from = {}
@@ -295,16 +298,21 @@ def forecast_route(route: dict, weather: dict, day_start: int, day_end: int) -> 
         if lateness(worst) - earliest >= 2:
             lagging = worst_label
 
-    return RouteForecast(route, hours, _best_window(hours), _summary(hours), lagging, dry_from)
+    return RouteForecast(route, hours, _best_window(hours), _summary(hours, uncertain_from), lagging, dry_from)
 
 
-def forecast_all(config: dict, weather: dict) -> list[RouteForecast]:
-    ds, de = config.get("day_start_hour", 6), config.get("day_end_hour", 21)
-    return [forecast_route(r, weather, ds, de) for r in config["routes"]]
+def forecast_all(config: dict, weather: dict, day_start: int | None = None,
+                 uncertain_from: int | None = None) -> list[RouteForecast]:
+    ds = config.get("day_start_hour", 7) if day_start is None else day_start
+    de = config.get("day_end_hour", 21)
+    uf = config.get("uncertain_from_hour", 99) if uncertain_from is None else uncertain_from
+    return [forecast_route(r, weather, ds, de, uf) for r in config["routes"]]
 
 
-def headline(forecasts: list[RouteForecast]) -> tuple[str, str]:
-    """Big cover line + smaller sub-line, from the median route."""
+def headline(forecasts: list[RouteForecast], afternoon: bool = False) -> tuple[str, str]:
+    """Big cover line + smaller sub-line, from the median route.
+
+    afternoon=True words it for the 1pm Story (rest of the day, ride home)."""
     n_hours = len(forecasts[0].hours)
     sev = {s: i for i, s in enumerate(STATUSES)}
     med = []
@@ -317,17 +325,18 @@ def headline(forecasts: list[RouteForecast]) -> tuple[str, str]:
 
     good = [f for f in forecasts if f.best_window]
     if all(m == 0 for m in day_med):
-        main = "Dry roads all day"
+        main = "Dry for the ride home" if afternoon else "Dry roads all day"
     elif all(m >= 2 for m in day_med):
-        main = "Wet day. Fenders on."
+        main = "Wet rest of the day" if afternoon else "Wet day. Fenders on."
     elif med[0] >= 1 and any(m <= 1 for m in day_med):
         first_ok = next(h for h, m, d in zip(hours, med, daylight) if m <= 1 and d)
-        main = f"Roads drying by {fmt_hour(first_ok)}"
+        main = ("Rideable now" if afternoon and first_ok == hours[0]
+                else f"Roads drying by {fmt_hour(first_ok)}")
     elif med[0] == 0 and any(m >= 2 for m in med):
         first_wet = next(h for h, m in zip(hours, med) if m >= 2)
-        main = f"Dry until {fmt_hour(first_wet)}"
+        main = f"Dry until {fmt_hour(first_wet)}, then rain" if afternoon else f"Dry until {fmt_hour(first_wet)}"
     else:
-        main = "Mixed roads today"
+        main = "Mixed afternoon" if afternoon else "Mixed roads today"
 
     if good:
         starts = sorted(f.best_window[0] for f in good)

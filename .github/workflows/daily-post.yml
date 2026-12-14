@@ -2,9 +2,11 @@ name: Daily Pedal Hour post
 
 on:
   schedule:
-    # GitHub cron is UTC: 13:37 UTC = 5:37am Vancouver in winter, 6:37am in summer.
-    # Scheduled runs can start 5-30 min late when GitHub is busy.
-    - cron: "37 13 * * *"
+    # GitHub cron is UTC only, so there are two schedules and the gate job keeps the one
+    # that is 5:07am in Vancouver right now: 13:07 UTC in winter (PST), 12:07 UTC in summer (PDT).
+    # Scheduled runs can start 5-30 min late when GitHub is busy; it's still posted by 6am.
+    - cron: "7 12 * * *"
+    - cron: "7 13 * * *"
   workflow_dispatch:
     inputs:
       publish:
@@ -20,7 +22,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          OFFSET=$(TZ=America/Vancouver date +%z)
+          GO=false
+          if [ -z "$SCHEDULE" ]; then GO=true; fi                                  # manual run
+          if [ "$SCHEDULE" = "7 13 * * *" ] && [ "$OFFSET" = "-0800" ]; then GO=true; fi
+          if [ "$SCHEDULE" = "7 12 * * *" ] && [ "$OFFSET" = "-0700" ]; then GO=true; fi
+          echo "Vancouver offset $OFFSET, schedule '$SCHEDULE' -> go=$GO"
+          echo "go=$GO" >> "$GITHUB_OUTPUT"
+
   post:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

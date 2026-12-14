@@ -15,6 +15,8 @@ handle: "@pedalhour.yvr"   # shown on slides
 timezone: "America/Vancouver"
 day_start_hour: 7    # hours shown on the slides (7am covers the morning commute)
 day_end_hour: 21
+uncertain_from_hour: 15   # morning post: hours from 3pm on are hatched and worded "likely"
+story_start_hour: 13      # 1pm Story update: covers 1pm to day_end_hour with a fresh forecast
 
 routes:
   - id: burrard

@@ -2,6 +2,7 @@
 
     python main.py --sample winter          # offline test with synthetic weather
     python main.py                          # live weather, render slides + caption only
+    python main.py --story                  # 1pm Story: fresh forecast for the afternoon and evening
 
 Posting is a separate step (publish.py) because the slides first have to be
 uploaded somewhere public; the GitHub workflow does both.
@@ -45,6 +46,7 @@ def main() -> int:
     ap.add_argument("--sample", help="use sample/<name>.json instead of live weather")
     ap.add_argument("--out", help="output folder (default build/<date>)")
     ap.add_argument("--no-log", action="store_true", help="don't append to data/forecast_log.csv")
+    ap.add_argument("--story", action="store_true", help="render the 1pm afternoon-update Story instead")
     args = ap.parse_args()
 
     config = yaml.safe_load((ROOT / "routes.yaml").read_text())
@@ -55,6 +57,16 @@ def main() -> int:
         wx = weather.load(ROOT / "sample" / f"{args.sample}.json")
     else:
         wx = weather.fetch(config, api_key=os.environ.get("OPEN_METEO_API_KEY") or None)
+
+    if args.story:
+        # Fresh forecast covering the rest of the day; nothing is far ahead, so no hatching.
+        forecasts = model.forecast_all(config, wx, day_start=config.get("story_start_hour", 13),
+                                       uncertain_from=99)
+        out = Path(args.out) if args.out else ROOT / "build" / f"{day.isoformat()}-story"
+        path = slides.render_story(config, forecasts, day, out)
+        print(f"Rendered {path}")
+        print(model.headline(forecasts, afternoon=True))
+        return 0
 
     forecasts = model.forecast_all(config, wx)
     out = Path(args.out) if args.out else ROOT / "build" / day.isoformat()

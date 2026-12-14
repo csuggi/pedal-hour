@@ -41,6 +41,28 @@ def test_carousel_sequence():
     assert calls[-1][1].endswith("123/media_publish") and calls[-1][2]["creation_id"] == "carousel"
 
 
+def test_story_sequence():
+    calls = []
+
+    def fake_post(url, data=None, timeout=None):
+        calls.append((url.split("/", 4)[-1], dict(data)))
+        if url.endswith("/media_publish"):
+            return Resp({"id": "STORY_1"})
+        assert data["media_type"] == "STORIES" and data["image_url"] == "https://x/story.jpg"
+        return Resp({"id": "s0"})
+
+    with mock.patch.object(instagram.requests, "post", fake_post), \
+         mock.patch.object(instagram.requests, "get", lambda *a, **k: Resp({"status_code": "FINISHED"})), \
+         mock.patch.object(instagram.time, "sleep", lambda s: None):
+        assert instagram.publish_story("https://x/story.jpg", "123", "TOKEN") == "STORY_1"
+    assert calls[-1][1]["creation_id"] == "s0"
+
+
+def test_token_picks_api_host():
+    assert instagram.base_url("EAAGabc").startswith("https://graph.facebook.com/")
+    assert instagram.base_url("IGAAabc").startswith("https://graph.instagram.com/")
+
+
 def test_error_is_raised():
     with mock.patch.object(instagram.requests, "post",
                            lambda *a, **k: Resp({"error": {"message": "bad token"}}, 400)):

@@ -97,13 +97,31 @@ def footer(d, config, left: str, page: int, pages: int):
     d.text((W - M - text_w(d, pg, f), y - 8), pg, font=f, fill=MUTED)
 
 
-def legend(d, x, y):
+def legend(d, x, y, uncertain=False):
     f = font("medium", 28)
     for name, col in STATUS_COLORS.items():
         d.rounded_rectangle([x, y + 5, x + 26, y + 31], radius=6, fill=col)
         d.text((x + 32, y), name, font=f, fill=INK)
         x += 32 + text_w(d, name, f) + 34
+    if uncertain:
+        d.rounded_rectangle([x, y + 5, x + 26, y + 31], radius=6, fill=MUTED)
+        hatch(d, (x, y + 5, x + 26, y + 31), 6, spacing=8, width=3)
+        d.text((x + 32, y), "Less certain", font=f, fill=INK)
+        x += 32 + text_w(d, "Less certain", f) + 34
     return x
+
+
+def hatch(d, box, radius, spacing=13, width=4, fill=(255, 255, 255, 95)):
+    """Diagonal stripes over a box: marks hours that are further ahead and less certain."""
+    x0, y0, x1, y1 = [int(round(v)) for v in box]
+    w, h = x1 - x0, y1 - y0
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer)
+    for off in range(-h, w + h, spacing):
+        ld.line([(off, h), (off + h, 0)], fill=fill, width=width)
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], radius=radius, fill=255)
+    d._image.paste(layer, (x0, y0), Image.composite(layer, Image.new("RGBA", (w, h)), mask))
 
 
 def strip(d, fc: RouteForecast, x, y, w, h, radius=8, show_scores=False):
@@ -113,6 +131,8 @@ def strip(d, fc: RouteForecast, x, y, w, h, radius=8, show_scores=False):
     for k, hr in enumerate(fc.hours):
         x0 = x + k * (cw + gap)
         d.rounded_rectangle([x0, y, x0 + cw, y + h], radius=radius, fill=STATUS_COLORS[hr.status])
+        if hr.uncertain:
+            hatch(d, (x0, y, x0 + cw, y + h), radius)
         if show_scores:
             f = font("semibold", 32 if cw >= 64 else 28)
             s = str(hr.score)
@@ -173,7 +193,7 @@ def cover(config, forecasts: list[RouteForecast], day: date, pages: int) -> Imag
         y += row_h
     hour_ticks(d, forecasts[0], M, y - 12, W - 2 * M)
 
-    legend(d, M, card_top + card_h + 24)
+    legend(d, M, card_top + card_h + 24, uncertain=any(h.uncertain for h in forecasts[0].hours))
     footer(d, config, "Swipe for each route  →", 1, pages)
     return im
 
@@ -205,8 +225,15 @@ def route_slide(config, fc: RouteForecast, day: date, page: int, pages: int) -> 
     d.rounded_rectangle([M - 24, card_top, W - M + 24, card_top + card_h], radius=28, fill=CARD)
     f_lab = font("semibold", 26)
     d.text((M, card_top + 24), "SURFACE + RIDE SCORE", font=f_lab, fill=MUTED)
-    rl = "BARS: RAIN"
-    d.text((W - M - text_w(d, rl, f_lab), card_top + 26), rl, font=f_lab, fill=MUTED)
+    n_h = len(fc.hours)
+    cw_h = (W - 2 * M - 3 * (n_h - 1)) / n_h
+    first_u = next((k for k, h in enumerate(fc.hours) if h.uncertain), None)
+    if first_u is not None:
+        ux = M + first_u * (cw_h + 3)
+        rl = "LESS CERTAIN"
+        d.text((W - M - text_w(d, rl, f_lab), card_top + 24), rl, font=f_lab, fill=MUTED)
+        d.line([(ux, card_top + 58), (W - M, card_top + 58)], fill=MUTED, width=3)
+        d.line([(ux, card_top + 50), (ux, card_top + 58)], fill=MUTED, width=3)
     sy = card_top + 68
     strip(d, fc, M, sy, W - 2 * M, 84, radius=10, show_scores=True)
 
@@ -311,3 +338,63 @@ def render_all(config, forecasts: list[RouteForecast], day: date, out_dir: Path)
         im.save(p, "JPEG", quality=90, subsampling=0)
         paths.append(p)
     return paths
+
+
+# ---------------------------------------------------------------- 1pm Story
+
+SW, SH = 1080, 1920       # Instagram Story size
+SAFE_TOP, SAFE_BOTTOM = 250, 1670  # keep content clear of the Story header and reply bar
+
+
+def story(config, forecasts: list[RouteForecast], day: date) -> Image.Image:
+    im = Image.new("RGB", (SW, SH), BG)
+    d = ImageDraw.Draw(im, "RGBA")
+    main, sub = headline(forecasts, afternoon=True)
+    start = forecasts[0].hours[0].hour
+
+    y = SAFE_TOP
+    f_tag = font("semibold", 30)
+    tag = f"{config['brand'].upper()}  ·  AFTERNOON UPDATE"
+    d.text((M, y), tag, font=f_tag, fill=INK)
+    f_time = font("medium", 30)
+    d.text((M, y + 44), f"{day.strftime('%A')}, fresh forecast at {fmt_hour(start)}", font=f_time, fill=MUTED)
+    y += 120
+
+    f_head = font("display", 96)
+    y = draw_lines(d, (M, y), wrap(d, main, f_head, SW - 2 * M), f_head, INK, 1.04)
+    y += 14
+    f_sub = font("medium", 36)
+    sub = sub.replace("Best window on most routes", "Ride home window").replace(" on most routes", "")
+    y = draw_lines(d, (M, y), wrap(d, sub, f_sub, SW - 2 * M), f_sub, MUTED, 1.25)
+    y += 40
+
+    card_top = y
+    rows = len(forecasts)
+    card_bottom_max = SAFE_BOTTOM - 150  # room for the legend and footer below the card
+    row_h = min(118, int((card_bottom_max - card_top - 34 - 56) / rows))
+    card_h = 34 + rows * row_h + 56
+    d.rounded_rectangle([M - 24, card_top, SW - M + 24, card_top + card_h], radius=32, fill=CARD)
+    y = card_top + 34
+    f_name = font("semibold", 36)
+    f_win = font("medium", 30)
+    for fc in forecasts:
+        d.text((M, y), fc.route["name"], font=f_name, fill=INK)
+        wt = window_text(fc) if fc.best_window else "No good window"
+        d.text((SW - M - text_w(d, wt, f_win), y + 4), wt, font=f_win, fill=MUTED)
+        strip(d, fc, M, y + 50, SW - 2 * M, 40, radius=8)
+        y += row_h
+    hour_ticks(d, forecasts[0], M, y - 4, SW - 2 * M, size=30)
+
+    legend(d, M, card_top + card_h + 34)
+    f_foot = font("medium", 30)
+    d.text((M, SAFE_BOTTOM - 40), "Morning post has the full route details", font=f_foot, fill=MUTED)
+    h = config.get("handle", "")
+    d.text((SW - M - text_w(d, h, f_foot), SAFE_BOTTOM - 40), h, font=f_foot, fill=MUTED)
+    return im
+
+
+def render_story(config, forecasts: list[RouteForecast], day: date, out_dir: Path) -> Path:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    p = out_dir / "story.jpg"
+    story(config, forecasts, day).save(p, "JPEG", quality=90, subsampling=0)
+    return p

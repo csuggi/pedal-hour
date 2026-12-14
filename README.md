@@ -8,9 +8,11 @@ Every morning this repo:
 2. estimates how much water is on each route, hour by hour (rain in; sun, wind, dry air and traffic out; shade slows it down)
 3. scores each hour for riding (wetness, rain chance, wind, cold, heat, UV) and finds the best window
 4. renders a 10-slide Instagram carousel (the most Instagram allows) (cover, one slide per route, "how it works")
-5. posts it to Instagram
+5. posts it to Instagram around 5am, then posts a fresh afternoon update as a Story at 1pm
 
-It runs on GitHub Actions at about 5:40am (winter) / 6:40am (summer) Vancouver time. Running it costs nothing.
+It runs on GitHub Actions at about 5:07am and 1:07pm Vancouver time, winter and summer. Running it costs nothing.
+
+Hours far ahead (from 3pm in the morning post, set by `uncertain_from_hour`) are hatched on the slides and worded "likely" in the text, because afternoon showers are the hardest thing to time.
 
 ```
 routes.yaml              routes, sample points, shade/shelter/traffic per point  <- edit this
@@ -19,7 +21,7 @@ publish.py               post a rendered folder to Instagram
 ridecast/model.py        drying model, ride score, best window
 ridecast/slides.py       slide design
 ridecast/caption.py      caption + hashtags
-.github/workflows/       daily-post.yml, refresh-token.yml
+.github/workflows/       daily-post.yml, midday-story.yml
 data/forecast_log.csv    every forecast, appended daily (for checking accuracy)
 ```
 
@@ -37,14 +39,10 @@ python main.py                                      # live forecast -> build/<da
 
 ### 1. Instagram account and API token
 
-1. In the Instagram app, switch the account you'll post from to a **professional account** (Creator or Business): Settings > Account type and tools.
-2. Go to [developers.facebook.com](https://developers.facebook.com), create an app, and choose the use case for managing content on Instagram. Add the **Instagram API with Instagram Login** product.
-3. Under App roles, add your Instagram account as an **Instagram tester** and accept the invite in Instagram (Settings > Website permissions > Apps and websites). In development mode, an app can post to accounts listed under its roles, which is all you need here.
-4. In the app's Instagram API setup page, **generate an access token** for your account with the `instagram_business_basic` and `instagram_business_content_publish` permissions. This is a long-lived token (60 days; the refresh workflow keeps it alive).
-5. Get your Instagram user id:
-   ```bash
-   curl "https://graph.instagram.com/v25.0/me?fields=user_id,username&access_token=YOUR_TOKEN"
-   ```
+1. Switch the Instagram account to a **professional account** (Creator or Business).
+2. At [developers.facebook.com](https://developers.facebook.com), create an app with the **Manage messaging & content on Instagram** use case and connect a **business portfolio** (new Facebook accounts may have to wait an hour before they can create one).
+3. App roles > Roles > Add People > **Instagram Tester**: add the account, then accept the invite in Instagram (Settings > Apps and websites > Tester invites).
+4. Use cases > Instagram API > **API setup with Unified login**: create the configuration from the template, then **Generate token** next to the account. This is a system-user token that never expires. The account's id is shown under its name.
 
 ### 2. GitHub repo
 
@@ -53,9 +51,8 @@ python main.py                                      # live forecast -> build/<da
 
    | Secret | Value |
    |---|---|
-   | `IG_USER_ID` | the `user_id` from step 1.5 |
+   | `IG_USER_ID` | the account id from step 1.4 |
    | `IG_ACCESS_TOKEN` | the token from step 1.4 |
-   | `GH_PAT` | fine-grained personal access token for this repo with **Secrets: Read and write**. Lets the weekly job save the refreshed Instagram token. |
    | `OPEN_METEO_API_KEY` | optional, only if you buy an Open-Meteo plan (see below) |
 
 3. Settings > Actions > General > Workflow permissions: **Read and write permissions**.
@@ -81,7 +78,7 @@ The model is a reasonable starting point but hasn't been checked against real ro
 - **Open-Meteo's free API is for non-commercial use.** If the account starts making money (sponsors, a paid tier), switch to a paid plan and add `OPEN_METEO_API_KEY`. Keep the "Weather data by Open-Meteo.com" credit, which their CC BY 4.0 licence requires.
 - **Carousel shape.** Slides are 4:5 portrait (1080x1350). Instagram crops every slide to the first one's shape, so all slides share one size. Check the first post looks right.
 - **Instagram limits:** 1 post a day is far below the API limit (50 per 24 hours).
-- **Token expiry:** if `GH_PAT` isn't set, the token expires after 60 days and posting stops. Generate a new one and update the secret.
+- **Token:** the Unified login token never expires. If you ever revoke it, generate a new one and update the `IG_ACCESS_TOKEN` secret. (An Instagram Login token, starting `IG`, also works but lasts 60 days.)
 - **Schedules pause after 60 days without repo activity.** The daily forecast-log commit counts as activity, so this shouldn't happen.
 - **Fonts:** Inter (SIL Open Font License), installed from Ubuntu's `fonts-inter` package by the workflow. Locally: `sudo apt-get install fonts-inter`, or put the Inter .otf files in a `fonts/` folder.
 
