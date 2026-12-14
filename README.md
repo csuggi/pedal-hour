@@ -8,9 +8,17 @@ Every morning this repo:
 2. estimates how much water is on each route, hour by hour (rain in; sun, wind, dry air and traffic out; shade slows it down)
 3. scores each hour for riding (wetness, rain chance, wind, cold, heat, UV) and finds the best window
 4. renders a 10-slide Instagram carousel (the most Instagram allows) (cover, one slide per route, "how it works")
-5. posts it to Instagram around 5am, then posts a fresh afternoon update as a Story at 1pm
+5. posts it to Instagram around 5am
 
-It runs on GitHub Actions at about 5:07am and 1:07pm Vancouver time, winter and summer. Running it costs nothing.
+Plus, for people who check Instagram when they wake up and bike to work:
+
+- **6:37am Story:** ride in (7-9am) and ride home (4-6pm) at a glance, route by route. Weekends show a morning and an afternoon ride instead. The weekday cover headline answers the same question ("Dry ride in, wet ride home").
+- **1pm update:** a fresh forecast for the rest of the day, posted as a Story and as a new carousel. The new carousel replaces the morning post (Instagram can't edit a post's images, so the morning one is deleted). `replace_morning_post` in routes.yaml chooses `always`, `if_changed` (only when the afternoon forecast differs meaningfully, so the morning post keeps its likes, comments and saves) or `never` (keep both).
+- **Sunday 6pm Reel:** the week ahead in ~12 seconds. Reels are what Instagram shows to people who don't follow you yet.
+
+It runs on GitHub Actions (times are Vancouver time, winter and summer): carousel 5:07am, commute Story 6:37am, 1pm update (Story + post) 1:07pm, Reel Sundays 6:07pm. Running it costs nothing.
+
+To tag a location on posts and Reels, set `location_id` in routes.yaml to the place's Facebook Page id.
 
 Hours far ahead (from 3pm in the morning post, set by `uncertain_from_hour`) are hatched on the slides and worded "likely" in the text, because afternoon showers are the hardest thing to time.
 
@@ -21,7 +29,8 @@ publish.py               post a rendered folder to Instagram
 ridecast/model.py        drying model, ride score, best window
 ridecast/slides.py       slide design
 ridecast/caption.py      caption + hashtags
-.github/workflows/       daily-post.yml, midday-story.yml
+.github/workflows/       daily-post.yml, morning-story.yml, midday-story.yml, weekly-reel.yml
+ridecast/reel.py         weekly Reel (video)
 data/forecast_log.csv    every forecast, appended daily (for checking accuracy)
 ```
 

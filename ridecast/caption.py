@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from .model import RouteForecast, fmt_hour, headline
+from .model import RouteForecast, commute, fmt_hour, headline
 
 ICON = {"Dry": "\U0001F7E2", "Damp": "\U0001F7E1", "Wet": "\U0001F535", "Rain": "\U0001F327️"}
 
@@ -71,14 +71,24 @@ def _day_type(main: str) -> tuple[str, str | None]:
     return "mixed", t
 
 
-def build(config, forecasts: list[RouteForecast], day: date) -> str:
-    main, sub = headline(forecasts)
+def build(config, forecasts: list[RouteForecast], day: date, afternoon: bool = False) -> str:
+    main, sub = headline(forecasts, afternoon=afternoon)
     kind, t = _day_type(main)
     n = day.toordinal()
     hooks = HOOKS[kind]
     hook = hooks[n % len(hooks)].format(t=t or "midday")
+    if afternoon:  # the 1pm update replaces the morning post
+        hook = f"Updated at {fmt_hour(forecasts[0].hours[0].hour)}: {main.rstrip('.')}."
+        sub = sub.replace("Best window on most routes", "Best window this afternoon")
 
     lines = [hook, f"{sub}."]
+    first = forecasts[0].hours[0].hour
+    wins = [w for w in commute(config, forecasts, day) if w.start >= first]
+    if wins:
+        lines.append("  ·  ".join(
+            f"{w.label} {w.hours_text}: {w.status.lower()}"
+            f"{' (less certain, update after ' + fmt_hour(config.get('story_start_hour', 13)) + ')' if w.uncertain else ''}"
+            for w in wins))
 
     # One standout detail: weather extremes first, else the earliest-drying route.
     gust = max(f.gust_max for f in forecasts)
@@ -108,7 +118,7 @@ def build(config, forecasts: list[RouteForecast], day: date) -> str:
         "",
         CALLS[n % len(CALLS)],
         "",
-        "Model estimate from rain, sun, wind and shade, not a guarantee. Weather data: Open-Meteo.com",
+        "Model estimate from rain, sun, wind and shade, not a guarantee.",
         "",
         HASHTAGS,
     ]

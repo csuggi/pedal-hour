@@ -1,0 +1,95 @@
+name: 6:37am commute Story
+
+on:
+  schedule:
+    # Two UTC schedules; the gate keeps the one that is 6:37am in Vancouver right now:
+    # 14:37 UTC in winter (PST), 13:37 UTC in summer (PDT). 6:37 leaves room for
+    # GitHub's scheduling delays so the Story is up before people wake at ~7.
+    - cron: "37 13 * * *"
+    - cron: "37 14 * * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Post the Story to Instagram (untick to only render it)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-post
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          OFFSET=$(TZ=America/Vancouver date +%z)
+          GO=false
+          if [ -z "$SCHEDULE" ]; then GO=true; fi                                  # manual run
+          if [ "$SCHEDULE" = "37 14 * * *" ] && [ "$OFFSET" = "-0800" ]; then GO=true; fi
+          if [ "$SCHEDULE" = "37 13 * * *" ] && [ "$OFFSET" = "-0700" ]; then GO=true; fi
+          echo "Vancouver offset $OFFSET, schedule '$SCHEDULE' -> go=$GO"
+          echo "go=$GO" >> "$GITHUB_OUTPUT"
+
+  story:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install fonts and Python packages
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter
+          pip install -r requirements.txt
+
+      - name: Fresh forecast and render the commute Story
+        env:
+          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
+        run: python main.py --commute --out build/story
+
+      - name: Keep the Story as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: story
+          path: build/story
+          retention-days: 14
+
+      - name: Upload the Story to the media branch
+        id: media
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DAY=$(TZ=America/Vancouver date +%F)-commute
+          mkdir -p /tmp/media/posts/$DAY
+          cp build/story/story.jpg /tmp/media/posts/$DAY/
+          cd /tmp/media
+          git init -q -b media
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -qm "Story for $DAY"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" media
+          echo "base=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/media/posts/$DAY" >> "$GITHUB_OUTPUT"
+
+      - name: Post the Story to Instagram
+        if: github.event_name == 'schedule' || inputs.publish
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IMAGE_BASE_URL: ${{ steps.media.outputs.base }}
+        run: python publish.py build/story

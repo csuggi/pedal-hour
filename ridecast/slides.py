@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .model import RouteForecast, fmt_hour, headline, score_label
+from .model import RouteForecast, commute, commute_headline, fmt_hour, headline, score_label
 
 W, H = 1080, 1350
 M = 72  # outer margin
@@ -79,9 +79,9 @@ def new_slide():
     return im, ImageDraw.Draw(im, "RGBA")
 
 
-def header(d, config, day: date, right: str | None = None):
+def header(d, config, day: date, right: str | None = None, tag: str | None = None):
     f = font("semibold", 28)
-    d.text((M, M), config["brand"].upper(), font=f, fill=INK, spacing=4)
+    d.text((M, M), config["brand"].upper() + (f"  ·  {tag}" if tag else ""), font=f, fill=INK, spacing=4)
     ds = day.strftime("%A, %B ") + str(day.day)
     fr = font("medium", 28)
     d.text((W - M - text_w(d, right or ds, fr), M), right or ds, font=fr, fill=MUTED)
@@ -164,10 +164,18 @@ def window_text(fc: RouteForecast) -> str:
 
 # ---------------------------------------------------------------- cover
 
-def cover(config, forecasts: list[RouteForecast], day: date, pages: int) -> Image.Image:
+def update_tag(config) -> str:
+    return "UPDATED " + fmt_hour(config.get("story_start_hour", 13)).upper()
+
+
+def cover(config, forecasts: list[RouteForecast], day: date, pages: int, afternoon: bool = False) -> Image.Image:
     im, d = new_slide()
-    header(d, config, day)
-    main, sub = headline(forecasts)
+    header(d, config, day, tag=update_tag(config) if afternoon else None)
+    main, sub = headline(forecasts, afternoon=afternoon)
+    if afternoon:
+        sub = sub.replace(" on most routes", "")
+    elif day.weekday() < 5:  # commuters first: answer "ride in? ride home?"
+        main = commute_headline(commute(config, forecasts, day))
 
     y = M + 84
     f_head = font("display", 88)
@@ -200,9 +208,9 @@ def cover(config, forecasts: list[RouteForecast], day: date, pages: int) -> Imag
 
 # ---------------------------------------------------------------- route slide
 
-def route_slide(config, fc: RouteForecast, day: date, page: int, pages: int) -> Image.Image:
+def route_slide(config, fc: RouteForecast, day: date, page: int, pages: int, afternoon: bool = False) -> Image.Image:
     im, d = new_slide()
-    header(d, config, day)
+    header(d, config, day, tag=update_tag(config) if afternoon else None)
     r = fc.route
 
     y = M + 84
@@ -259,7 +267,8 @@ def route_slide(config, fc: RouteForecast, day: date, page: int, pages: int) -> 
         ("BEST WINDOW", window_text(fc), f"Score {max(h.score for h in fc.hours)}, {score_label(max(h.score for h in fc.hours)).lower()}"),
         ("TEMPERATURE", f"{tmin:.0f}° to {tmax:.0f}°C", "In daylight"),
         ("WIND", f"{fc.wind_dir} {fc.wind_max:.0f} km/h", f"Gusts to {fc.gust_max:.0f} km/h"),
-        ("RAIN TODAY" if fc.rain_total >= 0.1 else "UV INDEX",
+        (("RAIN FROM " + fmt_hour(fc.hours[0].hour).upper() if afternoon else "RAIN TODAY")
+         if fc.rain_total >= 0.1 else "UV INDEX",
          f"{fc.rain_total:.1f} mm" if fc.rain_total >= 0.1 else f"{fc.uv_max:.0f} max",
          f"UV max {fc.uv_max:.0f}" if fc.rain_total >= 0.1 else ("Sunscreen" if fc.uv_max >= 6 else "Low to moderate")),
     ]
@@ -323,14 +332,16 @@ def how_it_works(config, day: date, page: int, pages: int) -> Image.Image:
     return im
 
 
-def render_all(config, forecasts: list[RouteForecast], day: date, out_dir: Path) -> list[Path]:
+def render_all(config, forecasts: list[RouteForecast], day: date, out_dir: Path,
+               afternoon: bool = False) -> list[Path]:
+    """afternoon=True: the 1pm update carousel (fresh forecast from 1pm, replaces the morning post)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     pages = len(forecasts) + 2
     if pages > 10:
         raise ValueError("Instagram carousels allow at most 10 slides; use 8 routes or fewer.")
-    images = [cover(config, forecasts, day, pages)]
+    images = [cover(config, forecasts, day, pages, afternoon)]
     for i, fc in enumerate(forecasts):
-        images.append(route_slide(config, fc, day, i + 2, pages))
+        images.append(route_slide(config, fc, day, i + 2, pages, afternoon))
     images.append(how_it_works(config, day, pages, pages))
     paths = []
     for i, im in enumerate(images, 1):
@@ -354,7 +365,7 @@ def story(config, forecasts: list[RouteForecast], day: date) -> Image.Image:
 
     y = SAFE_TOP
     f_tag = font("semibold", 30)
-    tag = f"{config['brand'].upper()}  ·  AFTERNOON UPDATE"
+    tag = f"{config['brand'].upper()}  ·  {'RIDE HOME UPDATE' if day.weekday() < 5 else 'AFTERNOON UPDATE'}"
     d.text((M, y), tag, font=f_tag, fill=INK)
     f_time = font("medium", 30)
     d.text((M, y + 44), f"{day.strftime('%A')}, fresh forecast at {fmt_hour(start)}", font=f_time, fill=MUTED)
@@ -397,4 +408,108 @@ def render_story(config, forecasts: list[RouteForecast], day: date, out_dir: Pat
     out_dir.mkdir(parents=True, exist_ok=True)
     p = out_dir / "story.jpg"
     story(config, forecasts, day).save(p, "JPEG", quality=90, subsampling=0)
+    return p
+
+
+# ---------------------------------------------------------------- 6:37am commute Story
+
+def commute_story(config, forecasts: list[RouteForecast], day: date) -> Image.Image:
+    """One glance for people checking Instagram in bed: ride in, ride home, per route."""
+    im = Image.new("RGB", (SW, SH), BG)
+    d = ImageDraw.Draw(im, "RGBA")
+    wins = commute(config, forecasts, day)
+    weekend = day.weekday() >= 5
+
+    y = SAFE_TOP
+    f_tag = font("semibold", 30)
+    tag = f"{config['brand'].upper()}  ·  {'WEEKEND RIDE' if weekend else 'YOUR COMMUTE'}"
+    d.text((M, y), tag, font=f_tag, fill=INK)
+    f_time = font("medium", 30)
+    d.text((M, y + 44), day.strftime("%A, %B ") + str(day.day), font=f_time, fill=MUTED)
+    y += 116
+
+    f_head = font("display", 84)
+    y = draw_lines(d, (M, y), wrap(d, commute_headline(wins), f_head, SW - 2 * M), f_head, INK, 1.04)
+    y += 30
+
+    # two big window cards
+    gap = 24
+    cw = (SW - 2 * M + 48 - gap) / 2
+    ch = 380
+    f_lab = font("semibold", 30)
+    f_hrs = font("medium", 30)
+    f_big = font("display", 72)
+    f_adv = font("medium", 30)
+    f_meta = font("medium", 28)
+    for k, w in enumerate(wins):
+        x0 = M - 24 + k * (cw + gap)
+        d.rounded_rectangle([x0, y, x0 + cw, y + ch], radius=32, fill=CARD)
+        d.text((x0 + 28, y + 26), w.label.upper(), font=f_lab, fill=INK)
+        d.text((x0 + 28, y + 66), w.hours_text, font=f_hrs, fill=MUTED)
+        bx0, by0, bx1, by1 = x0 + 24, y + 112, x0 + cw - 24, y + 212
+        d.rounded_rectangle([bx0, by0, bx1, by1], radius=20, fill=STATUS_COLORS[w.status])
+        if w.uncertain:
+            hatch(d, (bx0, by0, bx1, by1), 20)
+        word = {"Rain": "Rain"}.get(w.status, w.status)
+        d.text((bx0 + 24, by0 + 8), word, font=f_big, fill=(255, 255, 255))
+        draw_lines(d, (x0 + 28, by1 + 16), wrap(d, w.advice, f_adv, cw - 56), f_adv, INK, 1.22)
+        meta = f"{w.temp:.0f}°C  ·  wind {w.wind:.0f} km/h"
+        d.text((x0 + 28, y + ch - 48), meta, font=f_meta, fill=MUTED)
+    y += ch + 20
+    later = [w for w in wins if w.uncertain]
+    if later:  # point people at the 1pm update instead of overselling a 6am guess
+        upd = fmt_hour(config.get("story_start_hour", 13))
+        note = f"{later[0].label} is less certain this early. Check back after {upd} for the update."
+        f_note = font("semibold", 30)
+        lines = wrap(d, note, f_note, SW - 2 * M - 20)
+        nh = 28 + len(lines) * 38
+        d.rounded_rectangle([M - 24, y, SW - M + 24, y + nh], radius=24, fill=(227, 162, 26, 45))
+        draw_lines(d, (M, y + 14), lines, f_note, INK, 1.27)
+        y += nh + 20
+    else:
+        y += 8
+
+    # per-route grid
+    rows = len(forecasts)
+    card_bottom = SAFE_BOTTOM - 64
+    head_h = 70
+    row_h = min(62, int((card_bottom - y - head_h - 20) / rows))
+    card_h = head_h + rows * row_h + 20
+    d.rounded_rectangle([M - 24, y, SW - M + 24, y + card_h], radius=32, fill=CARD)
+    chip_w, chip_h = 150, row_h - 18
+    cx = [SW - M - 2 * chip_w - 16, SW - M - chip_w]
+    f_col = font("semibold", 26)
+    d.text((M, y + 26), "BY ROUTE", font=f_col, fill=MUTED)
+    short = ["IN", "HOME"] if not weekend else ["AM", "PM"]
+    for k in range(2):
+        d.text((cx[k] + chip_w / 2 - text_w(d, short[k], f_col) / 2, y + 26), short[k], font=f_col, fill=MUTED)
+    ry = y + head_h
+    f_name = font("semibold", 32)
+    f_chip = font("semibold", min(26, chip_h - 12))
+    for fc in forecasts:
+        name = fc.route["name"]
+        while text_w(d, name, f_name) > cx[0] - M - 20:
+            name = name[:-2].rstrip() + "…"
+        d.text((M, ry + (row_h - 40) / 2), name, font=f_name, fill=INK)
+        for k, w in enumerate(wins):
+            st = w.route_status[fc.route["id"]]
+            box = (cx[k], ry + 6, cx[k] + chip_w, ry + 6 + chip_h)
+            d.rounded_rectangle(box, radius=10, fill=STATUS_COLORS[st])
+            if w.uncertain:
+                hatch(d, box, 10, spacing=10, width=3)
+            d.text((cx[k] + chip_w / 2 - text_w(d, st, f_chip) / 2, ry + 6 + chip_h / 2 - f_chip.size * 0.62), st,
+                   font=f_chip, fill=(255, 255, 255))
+        ry += row_h
+
+    f_foot = font("medium", 30)
+    d.text((M, SAFE_BOTTOM - 40), "Hour by hour in today's post", font=f_foot, fill=MUTED)
+    h = config.get("handle", "")
+    d.text((SW - M - text_w(d, h, f_foot), SAFE_BOTTOM - 40), h, font=f_foot, fill=MUTED)
+    return im
+
+
+def render_commute_story(config, forecasts: list[RouteForecast], day: date, out_dir: Path) -> Path:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    p = out_dir / "story.jpg"
+    commute_story(config, forecasts, day).save(p, "JPEG", quality=90, subsampling=0)
     return p

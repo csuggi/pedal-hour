@@ -173,11 +173,6 @@ class RouteForecast:
         return sum(h.rain_mm for h in self.hours)
 
 
-def _today_indices(times: list[str]) -> list[int]:
-    today = times[-1][:10]
-    return [i for i, t in enumerate(times) if t.startswith(today)]
-
-
 def _best_window(hours: list[HourForecast], min_score: int = 60):
     best, best_val = None, 0.0
     n = len(hours)
@@ -243,7 +238,8 @@ def _summary(hours: list[HourForecast], uncertain_from: int = 99) -> str:
 
 
 def forecast_route(route: dict, weather: dict, day_start: int, day_end: int,
-                   uncertain_from: int = 99) -> RouteForecast:
+                   uncertain_from: int = 99, day: str | None = None) -> RouteForecast:
+    """day: 'YYYY-MM-DD' to forecast (default today, the date of the 'sunrise' entry)."""
     point_water = {}
     point_series = {}
     for i, p in enumerate(route["points"]):
@@ -253,9 +249,11 @@ def forecast_route(route: dict, weather: dict, day_start: int, day_end: int,
         point_water[i] = surface_water(s, p)
 
     s0 = point_series[0]
-    idx = _today_indices(s0["time"])
-    sunrise = datetime.fromisoformat(s0["sunrise"])
-    sunset = datetime.fromisoformat(s0["sunset"])
+    day = day or s0["sunrise"][:10]
+    idx = [i for i, t in enumerate(s0["time"]) if t.startswith(day)]
+    rise, sset = s0.get("sun", {}).get(day, (s0["sunrise"], s0["sunset"]))
+    sunrise = datetime.fromisoformat(rise)
+    sunset = datetime.fromisoformat(sset)
 
     hours = []
     for i in idx:
@@ -302,11 +300,95 @@ def forecast_route(route: dict, weather: dict, day_start: int, day_end: int,
 
 
 def forecast_all(config: dict, weather: dict, day_start: int | None = None,
-                 uncertain_from: int | None = None) -> list[RouteForecast]:
+                 uncertain_from: int | None = None, day: str | None = None) -> list[RouteForecast]:
     ds = config.get("day_start_hour", 7) if day_start is None else day_start
     de = config.get("day_end_hour", 21)
     uf = config.get("uncertain_from_hour", 99) if uncertain_from is None else uncertain_from
-    return [forecast_route(r, weather, ds, de, uf) for r in config["routes"]]
+    return [forecast_route(r, weather, ds, de, uf, day) for r in config["routes"]]
+
+
+# ---------------------------------------------------------------- commute
+
+@dataclass
+class Window:
+    """One commute window (ride in / ride home), summarised across all routes."""
+    label: str          # "Ride in", "Ride home", "Morning", "Afternoon"
+    start: int
+    end: int            # exclusive
+    status: str         # what most routes look like at their worst moment in the window
+    route_status: dict  # route id -> status
+    rain_prob: float
+    temp: float
+    wind: float
+    gust: float
+    uncertain: bool
+
+    @property
+    def hours_text(self) -> str:
+        a, b = fmt_hour(self.start), fmt_hour(self.end)
+        if a[-2:] == b[-2:] and a[-2:] in ("am", "pm"):
+            a = a[:-2]  # 7–9am, not 7am–9am
+        return f"{a}–{b}"
+
+    @property
+    def advice(self) -> str:
+        base = {"Dry": "Good to go", "Damp": "Fenders help", "Wet": "Fenders and a rain jacket",
+                "Rain": "Full rain gear"}[self.status]
+        if self.status == "Dry" and self.rain_prob >= 40:
+            base = "Dry so far, pack a shell"
+        extra = []
+        if self.temp <= 1 and self.status != "Dry":
+            extra.append("watch for ice")
+        elif self.temp < 6:
+            extra.append("gloves")
+        if self.gust >= 45:
+            extra.append("gusty on the bridges")
+        return base + (", " + ", ".join(extra) if extra else "")
+
+
+def commute_windows(config: dict, day) -> list[tuple[str, int, int]]:
+    """Weekdays: ride in and ride home. Weekends: a morning and an afternoon ride."""
+    c = config.get("commute", {})
+    if day.weekday() < 5:
+        a, b = c.get("ride_in", [7, 9]), c.get("ride_home", [16, 18])
+        return [("Ride in", a[0], a[1]), ("Ride home", b[0], b[1])]
+    a, b = c.get("weekend_morning", [9, 12]), c.get("weekend_afternoon", [13, 17])
+    return [("Morning", a[0], a[1]), ("Afternoon", b[0], b[1])]
+
+
+def window(forecasts: list[RouteForecast], label: str, start: int, end: int) -> Window:
+    sev = {s: i for i, s in enumerate(STATUSES)}
+    per_route, probs, temps, winds, gusts, unc = {}, [], [], [], [], False
+    for fc in forecasts:
+        hs = [h for h in fc.hours if start <= h.hour < end] or fc.hours[:1]
+        per_route[fc.route["id"]] = max((h.status for h in hs), key=lambda s: sev[s])
+        probs += [h.rain_prob for h in hs]
+        temps += [h.temp for h in hs]
+        winds += [h.wind for h in hs]
+        gusts += [h.gust for h in hs]
+        unc = unc or any(h.uncertain for h in hs)
+    ranked = sorted(per_route.values(), key=lambda s: sev[s])
+    status = ranked[len(ranked) // 2]
+    return Window(label, start, end, status, per_route, max(probs), sum(temps) / len(temps),
+                  max(winds), max(gusts), unc)
+
+
+def commute(config: dict, forecasts: list[RouteForecast], day) -> list[Window]:
+    return [window(forecasts, *w) for w in commute_windows(config, day)]
+
+
+def commute_headline(wins: list[Window]) -> str:
+    a, b = wins
+    weekend = a.label == "Morning"
+    word = {"Dry": "Dry", "Damp": "Damp", "Wet": "Wet", "Rain": "Rainy"}
+    wet = ("Wet", "Rain")
+    if a.status == b.status or (a.status in wet and b.status in wet):
+        if a.status in wet:
+            return "Wet all day. Fenders on." if weekend else "Wet both ways. Fenders on."
+        return f"{word[a.status]} all day" if weekend else f"{word[a.status]} ride in and home"
+    if weekend:
+        return f"{word[a.status]} morning, {word[b.status].lower()} afternoon"
+    return f"{word[a.status]} ride in, {word[b.status].lower()} ride home"
 
 
 def headline(forecasts: list[RouteForecast], afternoon: bool = False) -> tuple[str, str]:
@@ -347,3 +429,54 @@ def headline(forecasts: list[RouteForecast], afternoon: bool = False) -> tuple[s
     else:
         sub = "No great riding window today"
     return main, sub
+
+
+# ---------------------------------------------------------------- did the forecast change?
+
+RIDEABLE = ("Dry", "Damp")
+
+
+def replace_mode(config: dict) -> str:
+    v = config.get("replace_morning_post", "always")
+    if v is True:
+        return "always"
+    if v is False:
+        return "never"
+    return str(v)
+
+
+def changed_since_morning(morning: dict, forecasts: list[RouteForecast], config: dict, day,
+                          share: float = 0.25) -> tuple[bool, str]:
+    """Compare the 1pm forecast with this morning's ({(route_id, hour): status}).
+
+    It counts as changed when the ride-home answer flips between rideable (dry/damp) and
+    wet/rain, or when at least `share` of the route-hours left in the day flip that way.
+    Small moves like dry -> damp don't count."""
+    if not morning:
+        return True, "no morning forecast to compare with"
+    flips, total = 0, 0
+    for fc in forecasts:
+        for h in fc.hours:
+            old = morning.get((fc.route["id"], h.hour))
+            if old is None:
+                continue
+            total += 1
+            flips += (old in RIDEABLE) != (h.status in RIDEABLE)
+    first = forecasts[0].hours[0].hour
+    for w in commute(config, forecasts, day):
+        if w.start < first:
+            continue
+        # same rule as window(): each route's worst hour in the window, then the middle route
+        worst = {}
+        for r in w.route_status:
+            hs = [morning[(r, hr)] for hr in range(w.start, w.end) if (r, hr) in morning]
+            if hs:
+                worst[r] = max(hs, key=STATUSES.index)
+        if worst:
+            ranked = sorted(worst.values(), key=STATUSES.index)
+            before = ranked[len(ranked) // 2]
+            if (before in RIDEABLE) != (w.status in RIDEABLE):
+                return True, f"{w.label.lower()} was {before.lower()}, now {w.status.lower()}"
+    if total and flips / total >= share:
+        return True, f"{flips} of {total} route-hours flipped between rideable and wet"
+    return False, f"only {flips} of {total} route-hours flipped"

@@ -31,8 +31,11 @@ def all_points(config: dict) -> list[dict]:
     return pts
 
 
-def fetch(config: dict, past_days: int = 2, api_key: str | None = None) -> dict:
-    """Return {point_key: {"time": [...], var: [...], "sunrise": str, "sunset": str}}.
+def fetch(config: dict, past_days: int = 2, api_key: str | None = None, forecast_days: int = 1) -> dict:
+    """Return {point_key: {"time": [...], var: [...], "sunrise": str, "sunset": str, "sun": {...}}}.
+
+    "sunrise"/"sunset" are today's; "sun" maps every date to (sunrise, sunset).
+    forecast_days > 1 is used by the weekly Reel.
 
     past_days gives the drying model a run-up: water left on the road from
     yesterday's rain is part of today's answer.
@@ -44,7 +47,7 @@ def fetch(config: dict, past_days: int = 2, api_key: str | None = None) -> dict:
         "hourly": ",".join(HOURLY_VARS),
         "daily": "sunrise,sunset",
         "past_days": past_days,
-        "forecast_days": 1,
+        "forecast_days": forecast_days,
         "timezone": config.get("timezone", "America/Vancouver"),
         "wind_speed_unit": "kmh",
     }
@@ -73,8 +76,9 @@ def fetch(config: dict, past_days: int = 2, api_key: str | None = None) -> dict:
         h = loc["hourly"]
         out[p["key"]] = {
             **{k: h[k] for k in ["time", *HOURLY_VARS]},
-            "sunrise": loc["daily"]["sunrise"][-1],
-            "sunset": loc["daily"]["sunset"][-1],
+            "sunrise": loc["daily"]["sunrise"][past_days],
+            "sunset": loc["daily"]["sunset"][past_days],
+            "sun": {r[:10]: (r, st) for r, st in zip(loc["daily"]["sunrise"], loc["daily"]["sunset"])},
         }
     return out
 

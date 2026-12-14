@@ -80,7 +80,8 @@ def check_image_urls(urls: list[str], attempts: int = 12) -> None:
             raise InstagramError(f"Image not reachable: {url}")
 
 
-def publish_carousel(image_urls: list[str], caption: str, ig_user_id: str, token: str) -> str:
+def publish_carousel(image_urls: list[str], caption: str, ig_user_id: str, token: str,
+                     location_id: str | None = None) -> str:
     if not 2 <= len(image_urls) <= 10:
         raise InstagramError("A carousel needs 2 to 10 images.")
     children = []
@@ -89,8 +90,9 @@ def publish_carousel(image_urls: list[str], caption: str, ig_user_id: str, token
         children.append(c["id"])
     for cid in children:
         _wait_ready(cid, token)
+    extra = {"location_id": location_id} if location_id else {}
     carousel = _post(f"{ig_user_id}/media", token, media_type="CAROUSEL",
-                     children=",".join(children), caption=caption)
+                     children=",".join(children), caption=caption, **extra)
     _wait_ready(carousel["id"], token)
     published = _post(f"{ig_user_id}/media_publish", token, creation_id=carousel["id"])
     return published["id"]
@@ -101,3 +103,24 @@ def publish_story(image_url: str, ig_user_id: str, token: str) -> str:
     _wait_ready(c["id"], token)
     published = _post(f"{ig_user_id}/media_publish", token, creation_id=c["id"])
     return published["id"]
+
+
+def publish_reel(video_path: str, caption: str, ig_user_id: str, token: str,
+                 location_id: str | None = None) -> str:
+    """Upload a local MP4 as a Reel (resumable upload: no public video URL needed)."""
+    extra = {"location_id": location_id} if location_id else {}
+    c = _post(f"{ig_user_id}/media", token, media_type="REELS", upload_type="resumable",
+              caption=caption, share_to_feed="true", **extra)
+    data = open(video_path, "rb").read()
+    upload = c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{GRAPH_VERSION}/{c['id']}"
+    r = requests.post(upload, data=data, timeout=300, headers={
+        "Authorization": f"OAuth {token}", "offset": "0", "file_size": str(len(data))})
+    _check(r)
+    _wait_ready(c["id"], token)
+    published = _post(f"{ig_user_id}/media_publish", token, creation_id=c["id"])
+    return published["id"]
+
+
+def delete_media(media_id: str, token: str) -> None:
+    """Delete one of the account's posts (used to swap the morning post for the 1pm update)."""
+    _check(requests.delete(f"{base_url(token)}/{media_id}", params={"access_token": token}, timeout=60))

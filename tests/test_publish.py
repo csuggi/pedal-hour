@@ -58,6 +58,84 @@ def test_story_sequence():
     assert calls[-1][1]["creation_id"] == "s0"
 
 
+def test_reel_resumable_upload(tmp_path):
+    video = tmp_path / "reel.mp4"
+    video.write_bytes(b"0123456789")
+    calls = []
+
+    def fake_post(url, data=None, timeout=None, headers=None):
+        calls.append((url, data, headers))
+        if url.endswith("/media_publish"):
+            return Resp({"id": "REEL_1"})
+        if url.startswith("https://rupload.facebook.com/"):
+            assert data == b"0123456789"
+            assert headers["file_size"] == "10" and headers["offset"] == "0"
+            assert headers["Authorization"] == "OAuth EAAtoken"
+            return Resp({"success": True})
+        assert data["media_type"] == "REELS" and data["upload_type"] == "resumable"
+        assert data["location_id"] == "999"
+        return Resp({"id": "r0", "uri": "https://rupload.facebook.com/ig-api-upload/v25.0/r0"})
+
+    with mock.patch.object(instagram.requests, "post", fake_post), \
+         mock.patch.object(instagram.requests, "get", lambda *a, **k: Resp({"status_code": "FINISHED"})), \
+         mock.patch.object(instagram.time, "sleep", lambda s: None):
+        assert instagram.publish_reel(str(video), "cap", "123", "EAAtoken", "999") == "REEL_1"
+    assert [c[0].rsplit("/", 1)[-1] for c in calls] == ["media", "r0", "media_publish"]
+
+
+def test_carousel_location_tag():
+    seen = {}
+
+    def fake_post(url, data=None, timeout=None):
+        if data.get("media_type") == "CAROUSEL":
+            seen.update(data)
+        return Resp({"id": "x"})
+
+    with mock.patch.object(instagram.requests, "post", fake_post), \
+         mock.patch.object(instagram.requests, "get", lambda *a, **k: Resp({"status_code": "FINISHED"})), \
+         mock.patch.object(instagram.time, "sleep", lambda s: None):
+        instagram.publish_carousel(["https://x/a.jpg", "https://x/b.jpg"], "c", "1", "t", location_id="42")
+    assert seen["location_id"] == "42"
+
+
+def test_update_replaces_morning_post(tmp_path, monkeypatch):
+    import json
+    import publish
+    monkeypatch.setattr(publish, "POSTS", tmp_path / "posts.json")
+    publish.POSTS.write_text(json.dumps({publish.today(): {"morning": "M1"}}))
+    for k, v in dict(IG_USER_ID="1", IG_ACCESS_TOKEN="EAAx", IMAGE_BASE_URL="https://x").items():
+        monkeypatch.setenv(k, v)
+    folder = tmp_path / "update"
+    folder.mkdir()
+    (folder / "slide_01.jpg").write_bytes(b"x")
+    (folder / "slide_02.jpg").write_bytes(b"x")
+    (folder / "caption.txt").write_text("c")
+    deleted = []
+    monkeypatch.setattr(instagram, "check_image_urls", lambda u: None)
+    monkeypatch.setattr(instagram, "publish_carousel", lambda *a, **k: "U1")
+    monkeypatch.setattr(instagram, "delete_media", lambda i, t: deleted.append(i))
+    monkeypatch.setattr(sys, "argv", ["publish.py", str(folder), "--replace-morning"])
+    assert publish.main() == 0
+    assert deleted == ["M1"]
+    assert json.loads(publish.POSTS.read_text())[publish.today()] == {"morning": "M1", "update": "U1"}
+
+    # if_changed: an unchanged forecast keeps the morning post and posts nothing
+    monkeypatch.setattr(publish, "config", lambda: {"replace_morning_post": "if_changed"})
+    (folder / "changed.json").write_text(json.dumps({"changed": False, "reason": "same"}))
+    deleted.clear()
+    monkeypatch.setattr(instagram, "publish_carousel", lambda *a, **k: (_ for _ in ()).throw(AssertionError))
+    assert publish.main() == 0 and deleted == []
+    (folder / "changed.json").write_text(json.dumps({"changed": True, "reason": "ride home now rain"}))
+    monkeypatch.setattr(instagram, "publish_carousel", lambda *a, **k: "U2")
+    assert publish.main() == 0 and deleted == ["M1"]
+
+    # if Instagram refuses the delete, the run still succeeds (both posts stay up)
+    def refuse(i, t):
+        raise instagram.InstagramError("no permission")
+    monkeypatch.setattr(instagram, "delete_media", refuse)
+    assert publish.main() == 0
+
+
 def test_token_picks_api_host():
     assert instagram.base_url("EAAGabc").startswith("https://graph.facebook.com/")
     assert instagram.base_url("IGAAabc").startswith("https://graph.instagram.com/")

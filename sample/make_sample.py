@@ -2,6 +2,7 @@
 
     python sample/make_sample.py winter   -> sample/winter.json
     python sample/make_sample.py summer   -> sample/summer.json
+    python sample/make_sample.py week     -> sample/week.json (winter today + 7 varied days, for the Reel)
 """
 import json
 import math
@@ -60,6 +61,22 @@ def scenario(name, p, day_offset, hr):
                 is_day=1 if sun > 0 else 0), rise, sset
 
 
+WEEK = ["drying", "dry", "wet", "dry_then_rain", "dry", "wet", "drying", "dry"]
+
+
+def week_day(p, d, hr):
+    """Days after today for the 'week' sample: a different winter pattern each day."""
+    vals, rise, sset = scenario("winter", p, 0, hr)
+    kind = WEEK[d % len(WEEK)]
+    rain = {"dry": 0.0, "wet": 0.9, "drying": 0.8 if hr < 7 else 0.0,
+            "dry_then_rain": 0.7 if hr >= 14 else 0.0}[kind]
+    vals.update(precipitation=rain, precipitation_probability=90 if rain else 15,
+                relative_humidity_2m=96 if rain else 78)
+    if kind == "dry":
+        vals["shortwave_radiation"] = round(vals["shortwave_radiation"] * 1.3)
+    return vals, rise, sset
+
+
 def main(name="winter"):
     cfg = yaml.safe_load((ROOT / "routes.yaml").read_text())
     today = date.today()
@@ -68,15 +85,20 @@ def main(name="winter"):
         for i, p in enumerate(r["points"]):
             series = {"time": []}
             rise = sset = None
-            for d in (-2, -1, 0):
+            series["sun"] = {}
+            for d in ((-2, -1, 0) + tuple(range(1, 8)) if name == "week" else (-2, -1, 0)):
                 day = today + timedelta(days=d)
                 for hr in range(24):
-                    vals, rise, sset = scenario(name, p, d, hr)
+                    if d > 0:
+                        vals, rise, sset = week_day(p, d, hr)
+                    else:
+                        vals, rise, sset = scenario("winter" if name == "week" else name, p, d, hr)
                     series["time"].append(f"{day.isoformat()}T{hr:02d}:00")
                     for k, v in vals.items():
                         series.setdefault(k, []).append(v)
-            series["sunrise"] = f"{today.isoformat()}T{rise}"
-            series["sunset"] = f"{today.isoformat()}T{sset}"
+                series["sun"][day.isoformat()] = (f"{day.isoformat()}T{rise}", f"{day.isoformat()}T{sset}")
+            series["sunrise"] = f"{today.isoformat()}T{rise if name != 'week' else '07:58'}"
+            series["sunset"] = f"{today.isoformat()}T{sset if name != 'week' else '16:15'}"
             out[f"{r['id']}:{i}"] = series
     path = ROOT / "sample" / f"{name}.json"
     path.write_text(json.dumps(out))

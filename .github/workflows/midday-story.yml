@@ -1,4 +1,4 @@
-name: 1pm Story update
+name: 1pm update (Story + post)
 
 on:
   schedule:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Post the Story to Instagram (untick to only render it)"
+        description: "Post the Story and the updated post to Instagram (untick to only render them)"
         type: boolean
         default: true
 
@@ -56,32 +56,35 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter
           pip install -r requirements.txt
 
-      - name: Fresh forecast and render the Story
+      - name: Fresh forecast, render the Story and the updated carousel
         env:
           OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
-        run: python main.py --story --out build/story
+        run: |
+          python main.py --story --out build/story
+          python main.py --update --out build/update
 
-      - name: Keep the Story as a run artifact
+      - name: Keep them as a run artifact
         uses: actions/upload-artifact@v4
         with:
-          name: story
-          path: build/story
+          name: update
+          path: build
           retention-days: 14
 
-      - name: Upload the Story to the media branch
+      - name: Upload the images to the media branch
         id: media
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          DAY=$(TZ=America/Vancouver date +%F)-story
-          mkdir -p /tmp/media/posts/$DAY
-          cp build/story/story.jpg /tmp/media/posts/$DAY/
+          DAY=$(TZ=America/Vancouver date +%F)
+          mkdir -p /tmp/media/posts/$DAY-story /tmp/media/posts/$DAY-update
+          cp build/story/story.jpg /tmp/media/posts/$DAY-story/
+          cp build/update/*.jpg /tmp/media/posts/$DAY-update/
           cd /tmp/media
           git init -q -b media
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .
-          git commit -qm "Story for $DAY"
+          git commit -qm "1pm update for $DAY"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" media
           echo "base=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/media/posts/$DAY" >> "$GITHUB_OUTPUT"
 
@@ -90,5 +93,22 @@ jobs:
         env:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          IMAGE_BASE_URL: ${{ steps.media.outputs.base }}
+          IMAGE_BASE_URL: ${{ steps.media.outputs.base }}-story
         run: python publish.py build/story
+
+      - name: Post the updated carousel and remove the morning post
+        if: github.event_name == 'schedule' || inputs.publish
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IMAGE_BASE_URL: ${{ steps.media.outputs.base }}-update
+        run: python publish.py build/update --replace-morning
+
+      - name: Save the post ids
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/ 2>/dev/null || true
+          git diff --cached --quiet || git commit -qm "1pm update $(TZ=America/Vancouver date +%F)"
+          git push -q || (git pull -q --rebase && git push -q)

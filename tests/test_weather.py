@@ -39,6 +39,52 @@ def test_fetch_parses_multi_location():
     assert len(fcs) == len(cfg["routes"]) and all(len(f.hours) == cfg["day_end_hour"] - cfg["day_start_hour"] for f in fcs)
 
 
+def test_commute_windows_and_headline():
+    from datetime import date
+    cfg = yaml.safe_load((ROOT / "routes.yaml").read_text())
+    wx = json.loads((ROOT / "sample" / "winter.json").read_text())
+    fcs = model.forecast_all(cfg, wx)
+    mon, sat = date(2026, 12, 14), date(2026, 12, 19)
+    wd = model.commute(cfg, fcs, mon)
+    assert [w.label for w in wd] == ["Ride in", "Ride home"] and wd[0].hours_text == "7\u20139am"
+    assert wd[1].uncertain and not wd[0].uncertain      # 4-6pm is past uncertain_from_hour
+    assert set(wd[0].route_status) == {r["id"] for r in cfg["routes"]}
+    assert [w.label for w in model.commute(cfg, fcs, sat)] == ["Morning", "Afternoon"]
+    h = model.commute_headline(wd)
+    assert "ride in" in h and "ride home" in h
+
+
+def test_changed_since_morning():
+    from datetime import date
+    cfg = yaml.safe_load((ROOT / "routes.yaml").read_text())
+    wx = json.loads((ROOT / "sample" / "winter.json").read_text())
+    mon = date(2026, 12, 14)
+    fcs = model.forecast_all(cfg, wx, day_start=13, uncertain_from=99)
+    same = {(f.route["id"], h.hour): h.status for f in fcs for h in f.hours}
+    assert model.changed_since_morning(same, fcs, cfg, mon)[0] is False
+    # dry -> damp everywhere is a small move: not a change
+    damp = {k: ("Damp" if v == "Dry" else v) for k, v in same.items()}
+    assert model.changed_since_morning(damp, fcs, cfg, mon)[0] is False
+    # the morning said rain for the ride home, now it's dry: a change
+    wet_home = {k: ("Rain" if 16 <= k[1] < 18 else v) for k, v in same.items()}
+    changed, why = model.changed_since_morning(wet_home, fcs, cfg, mon)
+    assert changed and "ride home" in why
+    assert model.changed_since_morning({}, fcs, cfg, mon)[0] is True
+    assert model.replace_mode({"replace_morning_post": True}) == "always"
+    assert model.replace_mode({"replace_morning_post": False}) == "never"
+
+
+def test_week_for_reel():
+    from datetime import date
+    from ridecast import reel
+    cfg = yaml.safe_load((ROOT / "routes.yaml").read_text())
+    wx = json.loads((ROOT / "sample" / "week.json").read_text())
+    today = date.fromisoformat(next(iter(wx.values()))["sunrise"][:10])
+    days = reel.week(cfg, wx, today)
+    assert len(days) == 7 and all(len(w) == 2 for _, w in days)
+    assert reel.headline(days) and "#pedalhour" in reel.caption(cfg, days)
+
+
 if __name__ == "__main__":
     test_fetch_parses_multi_location()
     print("ok")
