@@ -53,16 +53,25 @@ def record(kind: str, media_id: str) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("folder", nargs="?", default="build/today")
+    ap.add_argument("--kind", help="what this post is (morning, commute, midday-story, update, reel): "
+                    "skip it if that kind already went out today, so a late or doubled trigger can't post twice")
     ap.add_argument("--replace-morning", action="store_true",
                     help="after posting, delete today's morning carousel (if replace_morning_post is on)")
     args = ap.parse_args()
     folder = Path(args.folder)
     user, token = os.environ["IG_USER_ID"], os.environ["IG_ACCESS_TOKEN"]
+    if args.kind and not os.environ.get("FORCE_POST"):
+        done = (json.loads(POSTS.read_text()) if POSTS.exists() else {}).get(today(), {})
+        if args.kind in done:
+            print(f"Already posted today's {args.kind} (media id {done[args.kind]}); skipping.")
+            return 0
 
     if (folder / "reel.mp4").exists():
         media_id = instagram.publish_reel(str(folder / "reel.mp4"), (folder / "caption.txt").read_text(),
                                           user, token, location_id())
         print(f"Published Reel, Instagram media id {media_id}")
+        if args.kind:
+            record(args.kind, media_id)
         return 0
 
     base = os.environ["IMAGE_BASE_URL"].rstrip("/")
@@ -71,6 +80,8 @@ def main() -> int:
         instagram.check_image_urls([url])
         media_id = instagram.publish_story(url, user, token)
         print(f"Published Story, Instagram media id {media_id}")
+        if args.kind:
+            record(args.kind, media_id)
         return 0
 
     mode = model.replace_mode(config())
@@ -88,7 +99,7 @@ def main() -> int:
     instagram.check_image_urls(urls)
     media_id = instagram.publish_carousel(urls, caption, user, token, location_id())
     print(f"Published carousel, Instagram media id {media_id}")
-    record("update" if args.replace_morning else "morning", media_id)
+    record(args.kind or ("update" if args.replace_morning else "morning"), media_id)
 
     if args.replace_morning and mode != "never":
         old = json.loads(POSTS.read_text()).get(today(), {}).get("morning")

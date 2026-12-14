@@ -94,7 +94,7 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IMAGE_BASE_URL: ${{ steps.media.outputs.base }}
-        run: python publish.py build/today
+        run: python publish.py build/today --kind morning
 
       # Committing the forecast log also counts as repo activity, which stops
       # GitHub from switching off this schedule after 60 quiet days.
