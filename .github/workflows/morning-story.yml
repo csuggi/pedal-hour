@@ -31,12 +31,15 @@ jobs:
         env:
           SCHEDULE: ${{ github.event.schedule }}
         run: |
-          OFFSET=$(TZ=America/Vancouver date +%z)
+          # GitHub's own schedule can run hours late, so a scheduled run only goes ahead
+          # within 90 minutes after 06:37 Vancouver time. cron-job.org triggers arrive as manual runs.
           GO=false
-          if [ -z "$SCHEDULE" ]; then GO=true; fi                                  # manual run
-          if [ "$SCHEDULE" = "37 14 * * *" ] && [ "$OFFSET" = "-0800" ]; then GO=true; fi
-          if [ "$SCHEDULE" = "37 13 * * *" ] && [ "$OFFSET" = "-0700" ]; then GO=true; fi
-          echo "Vancouver offset $OFFSET, schedule '$SCHEDULE' -> go=$GO"
+          if [ -z "$SCHEDULE" ]; then GO=true; fi                                  # manual / cron-job.org run
+          NOW=$(TZ=America/Vancouver date +%s)
+          TARGET=$(TZ=America/Vancouver date -d "today 06:37" +%s)
+          LATE=$(( (NOW - TARGET) / 60 ))
+          if [ -n "$SCHEDULE" ] && [ "$LATE" -ge 0 ] && [ "$LATE" -le 90 ]; then GO=true; fi
+          echo "Vancouver $(TZ=America/Vancouver date '+%a %H:%M %z'), schedule '$SCHEDULE', $LATE min after 06:37 -> go=$GO"
           echo "go=$GO" >> "$GITHUB_OUTPUT"
 
   story:
