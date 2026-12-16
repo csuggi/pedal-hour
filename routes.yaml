@@ -22,13 +22,16 @@ commute:                  # windows for the 6:37am commute Story and the cover h
   ride_home: [16, 18]     # weekdays, 4pm to 6pm
   weekend_morning: [9, 12]
   weekend_afternoon: [13, 17]
-replace_morning_post: always  # 1pm update carousel (Instagram can't edit a post's images, so it
+replace_morning_post: story_only  # 1pm update carousel (Instagram can't edit a post's images, so it
                               # replaces the morning post by deleting it):
                               #   always     every day
                               #   if_changed only when the afternoon forecast differs meaningfully from
                               #              the morning one; otherwise the morning post (and its likes,
                               #              comments and saves) stays and only the 1pm Story goes out
                               #   never      post the update and keep the morning post too
+                              #   story_only no 1pm carousel at all; the 1pm Story carries the update
+                              #              (one feed post a day, nothing deleted: easiest on Instagram's
+                              #              spam filters, which blocked feed posts on 2026-12-16)
 reel_sound: bell            # weekly Reel soundtrack, made in code: bell, pluck or bright
 location_id: ""           # Facebook Page id of the place to tag (Vancouver); empty = no location tag
 

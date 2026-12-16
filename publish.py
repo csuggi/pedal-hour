@@ -85,6 +85,9 @@ def main() -> int:
         return 0
 
     mode = model.replace_mode(config())
+    if args.replace_morning and mode == "story_only":
+        print("replace_morning_post is story_only: the 1pm Story is the update; no second feed post today.")
+        return 0
     if args.replace_morning and mode == "if_changed" and (folder / "changed.json").exists():
         info = json.loads((folder / "changed.json").read_text())
         if not info["changed"]:

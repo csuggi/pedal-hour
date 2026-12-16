@@ -115,6 +115,15 @@ def test_update_replaces_morning_post(tmp_path, monkeypatch):
     monkeypatch.setattr(instagram, "publish_carousel", lambda *a, **k: "U1")
     monkeypatch.setattr(instagram, "delete_media", lambda i, t: deleted.append(i))
     monkeypatch.setattr(sys, "argv", ["publish.py", str(folder), "--replace-morning"])
+
+    # story_only: the 1pm run posts no carousel and deletes nothing
+    monkeypatch.setattr(publish, "config", lambda: {"replace_morning_post": "story_only"})
+    monkeypatch.setattr(instagram, "publish_carousel", lambda *a, **k: (_ for _ in ()).throw(AssertionError))
+    assert publish.main() == 0
+    assert deleted == []
+
+    monkeypatch.setattr(instagram, "publish_carousel", lambda *a, **k: "U1")
+    monkeypatch.setattr(publish, "config", lambda: {"replace_morning_post": "always"})
     assert publish.main() == 0
     assert deleted == ["M1"]
     assert json.loads(publish.POSTS.read_text())[publish.today()] == {"morning": "M1", "update": "U1"}
