@@ -178,3 +178,15 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_feed_posts_paused(tmp_path, monkeypatch):
+    import publish
+    monkeypatch.setattr(publish, "POSTS", tmp_path / "posts.json")
+    monkeypatch.setattr(publish, "config", lambda: {"feed_posts": False})
+    for k, v in dict(IG_USER_ID="1", IG_ACCESS_TOKEN="EAAx", IMAGE_BASE_URL="https://x").items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(instagram, "publish_carousel", lambda *a, **k: (_ for _ in ()).throw(AssertionError))
+    monkeypatch.setattr(sys, "argv", ["publish.py", str(tmp_path), "--kind", "morning"])
+    assert publish.main() == 0
+    assert not publish.POSTS.exists()

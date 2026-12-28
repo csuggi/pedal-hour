@@ -60,6 +60,9 @@ def main() -> int:
     args = ap.parse_args()
     folder = Path(args.folder)
     user, token = os.environ["IG_USER_ID"], os.environ["IG_ACCESS_TOKEN"]
+    if args.kind in ("morning", "update", "reel") and config().get("feed_posts", True) is False:
+        print(f"feed_posts is off in routes.yaml: not posting the {args.kind} to the feed (Stories still go out).")
+        return 0
     if args.kind and not os.environ.get("FORCE_POST"):
         done = (json.loads(POSTS.read_text()) if POSTS.exists() else {}).get(today(), {})
         if args.kind in done:

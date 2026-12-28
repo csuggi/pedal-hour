@@ -32,6 +32,9 @@ replace_morning_post: story_only  # 1pm update carousel (Instagram can't edit a 
                               #   story_only no 1pm carousel at all; the 1pm Story carries the update
                               #              (one feed post a day, nothing deleted: easiest on Instagram's
                               #              spam filters, which blocked feed posts on 2026-12-16)
+feed_posts: false            # false = pause feed posts and the weekly Reel; Stories keep going.
+                              # Paused 2026-12-28: Instagram has answered every feed post since
+                              # 2026-12-16 with "action is blocked". Set back to true to resume.
 reel_sound: bell            # weekly Reel soundtrack, made in code: bell, pluck or bright
 location_id: ""           # Facebook Page id of the place to tag (Vancouver); empty = no location tag
 
